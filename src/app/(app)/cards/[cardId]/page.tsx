@@ -5,13 +5,14 @@ import { useParams } from 'next/navigation';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { getCard, getSoundsForCard, deleteSound, uploadSound, getUserProfile, updateUserProfile } from '@/lib/firestore';
+import { getCard, getSoundsForCard, deleteSound, uploadSound, getUserProfile, updateUserProfile, toggleFavorite } from '@/lib/firestore';
 import { SoundboardCard, Sound } from '@/lib/types';
 import { useAuth } from '@/hooks/use-auth';
-import { PlusCircle, Music, Trash2, Pause, Play, Loader2 } from 'lucide-react';
+import { PlusCircle, Music, Trash2, Pause, Play, Loader2, Heart } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { generateSound } from '@/ai/flows/generate-sound-flow';
 import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
+import { cn } from '@/lib/utils';
 
 function SoundPlayer({ sound }: { sound: Sound }) {
     const [isPlaying, setIsPlaying] = useState(false);
@@ -175,6 +176,17 @@ export default function CardDetailPage() {
             setIsGenerating(false);
         }
     };
+
+    const handleToggleFavorite = async () => {
+        if (!user || !card) return;
+        try {
+            await toggleFavorite(user.uid, card.id, card.isFavorite || false);
+            setCard(prev => prev ? { ...prev, isFavorite: !prev.isFavorite } : null);
+        } catch (error) {
+            console.error("Error toggling favorite:", error);
+            toast({ variant: "destructive", title: "Failed to update favorite status" });
+        }
+    };
     
     if (loading) {
         return <div className="flex justify-center items-center py-24">
@@ -216,21 +228,36 @@ export default function CardDetailPage() {
                 <div className="md:col-span-2 space-y-8">
                     <Card>
                         <CardHeader>
-                            <CardTitle className="flex justify-between items-center">
-                                <span>{card.name}</span>
-                                {disabledReason ? (
+                            <CardTitle className="flex justify-between items-start">
+                                <div className="flex-grow">
+                                    <h2 className="text-2xl font-semibold leading-none tracking-tight">{card.name}</h2>
+                                    <p className="text-sm text-muted-foreground mt-1">by {card.artist}</p>
+                                </div>
+                                <div className="flex items-center gap-2 flex-shrink-0 ml-4">
                                      <Tooltip>
                                         <TooltipTrigger asChild>
-                                            {/* We need a wrapper div for the tooltip to work on a disabled button */}
-                                            <div className="inline-block">{generateButton}</div>
+                                            <Button variant="ghost" size="icon" onClick={handleToggleFavorite}>
+                                                <Heart className={cn("h-6 w-6", card.isFavorite ? "text-red-500 fill-current" : "text-muted-foreground")} />
+                                            </Button>
                                         </TooltipTrigger>
                                         <TooltipContent>
-                                            <p>{disabledReason}</p>
+                                            <p>{card.isFavorite ? "Remove from Favorites" : "Add to Favorites"}</p>
                                         </TooltipContent>
                                     </Tooltip>
-                                ) : (
-                                    generateButton
-                                )}
+
+                                    {disabledReason ? (
+                                        <Tooltip>
+                                            <TooltipTrigger asChild>
+                                                <div className="inline-block">{generateButton}</div>
+                                            </TooltipTrigger>
+                                            <TooltipContent>
+                                                <p>{disabledReason}</p>
+                                            </TooltipContent>
+                                        </Tooltip>
+                                    ) : (
+                                        generateButton
+                                    )}
+                                </div>
                             </CardTitle>
                         </CardHeader>
                         <CardContent>

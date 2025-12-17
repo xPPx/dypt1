@@ -51,6 +51,10 @@
           "type": "string",
           "description": "The artist of the card artwork."
         },
+        "isFavorite": {
+          "type": "boolean",
+          "description": "Whether the user has marked this card as a favorite."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",

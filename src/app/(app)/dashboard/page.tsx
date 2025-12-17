@@ -2,16 +2,40 @@
 
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { PlusCircle } from 'lucide-react';
-import { useSoundboardCards } from '@/lib/firestore';
+import { PlusCircle, Heart } from 'lucide-react';
+import { useSoundboardCards, toggleFavorite } from '@/lib/firestore';
 import Image from 'next/image';
 import { Card, CardContent } from '@/components/ui/card';
 import { SoundboardCard } from '@/lib/types';
+import { useAuth } from '@/hooks/use-auth';
+import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+
 
 function SoundboardCardDisplay({ card }: { card: SoundboardCard }) {
+  const { user } = useAuth();
+  const { toast } = useToast();
+
+  const handleToggleFavorite = async (e: React.MouseEvent) => {
+    e.preventDefault(); // Prevent navigation
+    e.stopPropagation();
+    if (!user) return;
+    try {
+        await toggleFavorite(user.uid, card.id, card.isFavorite || false);
+        toast({
+          title: card.isFavorite ? "Removed from favorites" : "Added to favorites",
+        })
+    } catch (error) {
+        console.error("Error toggling favorite:", error);
+        toast({ variant: "destructive", title: "Failed to update favorite status" });
+    }
+  };
+
+
   return (
-    <Link href={`/cards/${card.id}`}>
-      <Card className="overflow-hidden group">
+    <Card className="overflow-hidden group relative">
+      <Link href={`/cards/${card.id}`}>
         <CardContent className="p-0">
           <div className="relative aspect-[240/335]">
               <Image
@@ -23,8 +47,25 @@ function SoundboardCardDisplay({ card }: { card: SoundboardCard }) {
               />
           </div>
         </CardContent>
-      </Card>
-    </Link>
+      </Link>
+      <TooltipProvider>
+        <Tooltip>
+            <TooltipTrigger asChild>
+                <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="absolute top-2 right-2 h-8 w-8 bg-black/50 hover:bg-black/70 text-white hover:text-white rounded-full"
+                    onClick={handleToggleFavorite}
+                >
+                    <Heart className={cn("h-4 w-4", card.isFavorite ? "text-red-500 fill-current" : "text-white")} />
+                </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+                <p>{card.isFavorite ? "Remove from Favorites" : "Add to Favorites"}</p>
+            </TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+    </Card>
   )
 }
 

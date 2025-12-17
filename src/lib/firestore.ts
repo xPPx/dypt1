@@ -135,7 +135,7 @@ export const addCardToSoundboard = async (userId: string, card: ScryfallCard) =>
     }
     const cardRef = doc(db, `users/${userId}/cards`, card.id);
     
-    const newCard: Omit<SoundboardCard, 'createdAt'> = {
+    const newCard: Omit<SoundboardCard, 'createdAt' | 'isFavorite'> = {
         id: card.id,
         name: card.name,
         imageUrl: card.image_uris.normal,
@@ -145,6 +145,7 @@ export const addCardToSoundboard = async (userId: string, card: ScryfallCard) =>
     try {
         await setDoc(cardRef, {
             ...newCard,
+            isFavorite: false,
             createdAt: serverTimestamp()
         });
     } catch (error) {
@@ -152,6 +153,12 @@ export const addCardToSoundboard = async (userId: string, card: ScryfallCard) =>
         throw error;
     }
 };
+
+export const toggleFavorite = async (userId: string, cardId: string, currentState: boolean) => {
+    const cardRef = doc(db, `users/${userId}/cards`, cardId);
+    await updateDoc(cardRef, { isFavorite: !currentState });
+};
+
 
 export const getUserProfile = async (userId: string): Promise<UserProfile | null> => {
     const userRef = doc(db, 'users', userId);
