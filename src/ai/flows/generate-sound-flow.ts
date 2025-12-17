@@ -70,16 +70,16 @@ const GenerateSoundInputSchema = z.object({
   cardName: z.string().describe('The name of the Magic: The Gathering card.'),
   cardArtist: z.string().describe('The artist of the card artwork.'),
   oracleText: z.string().describe("The card's rules text (oracle text)."),
-  saltLevel: z.number().min(1).max(5).default(3),
-  goblinicity: z.number().min(1).max(5).default(3),
-  triggerPanic: z.number().min(1).max(5).default(3),
-  edgelord: z.number().min(1).max(5).default(3),
-  fourthWallBreak: z.number().min(1).max(5).default(3),
-  sarcasm: z.number().min(1).max(5).default(3),
-  mythicRarityEgo: z.number().min(1).max(5).default(3),
-  ancientLore: z.number().min(1).max(5).default(3),
-  dadJoke: z.number().min(1).max(5).default(3),
-  drunkenDwarf: z.number().min(1).max(5).default(3),
+  saltLevel: z.number().min(0).max(5).default(0),
+  goblinicity: z.number().min(0).max(5).default(0),
+  triggerPanic: z.number().min(0).max(5).default(0),
+  edgelord: z.number().min(0).max(5).default(0),
+  fourthWallBreak: z.number().min(0).max(5).default(0),
+  sarcasm: z.number().min(0).max(5).default(0),
+  mythicRarityEgo: z.number().min(0).max(5).default(0),
+  ancientLore: z.number().min(0).max(5).default(0),
+  dadJoke: z.number().min(0).max(5).default(0),
+  drunkenDwarf: z.number().min(0).max(5).default(0),
 });
 export type GenerateSoundInput = z.infer<typeof GenerateSoundInputSchema>;
 
@@ -99,7 +99,7 @@ const phrasePromptTemplate = `You are a creative and witty scriptwriter for a po
 Your task is to write a very short, clever phrase (max 10 words) for a card's trigger or ability, based on several "personality" sliders.
 The card's name is '{{{cardName}}}' and its rules text is: '{{{oracleText}}}'.
 
-Interpret the following personality sliders on a scale of 1 to 5:
+Interpret the following personality sliders on a scale of 1 to 5. A value of 0 means the slider is deactivated and should be completely ignored.
 
 1.  **Salt Level ({{{saltLevel}}}):** 1 is polite, 5 is extremely salty and passive-aggressive. (e.g., at 5: "Oh, sure, another island. How original.")
 2.  **Goblin-icity ({{{goblinicity}}}):** 1 is Shakespearian English, 5 is chaotic goblin screeching with simple words. (e.g., at 5: "Me find shiny! More shiny for me!")

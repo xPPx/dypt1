@@ -113,7 +113,7 @@ export default function CardDetailPage() {
     const { toast } = useToast();
     
     const [personalityValues, setPersonalityValues] = useState<Record<string, number>>(() =>
-        personalityOptions.reduce((acc, option) => ({ ...acc, [option.id]: 3 }), {})
+        personalityOptions.reduce((acc, option) => ({ ...acc, [option.id]: 0 }), {})
     );
 
     useEffect(() => {
@@ -248,7 +248,7 @@ export default function CardDetailPage() {
                 <DialogHeader>
                     <DialogTitle>Customize Your Sound</DialogTitle>
                     <DialogDescription>
-                        Adjust the personality sliders to create a unique voice line for {card.name}.
+                        Adjust the personality sliders to create a unique voice line for {card.name}. A value of 0 deactivates a slider.
                     </DialogDescription>
                 </DialogHeader>
                 <ScrollArea className="max-h-[60vh] pr-6">
@@ -260,10 +260,10 @@ export default function CardDetailPage() {
                                     <span className="text-sm font-bold text-primary w-4 text-center">{personalityValues[option.id]}</span>
                                 </div>
                                 <div className="flex items-center gap-4">
-                                     <span className="text-xs text-muted-foreground">1</span>
+                                     <span className="text-xs text-muted-foreground">0</span>
                                      <Slider
                                         id={option.id}
-                                        min={1}
+                                        min={0}
                                         max={5}
                                         step={1}
                                         value={[personalityValues[option.id]]}
