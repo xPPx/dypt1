@@ -8,7 +8,7 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { z, listModels } from 'genkit';
+import { z } from 'genkit';
 import { googleAI } from '@genkit-ai/google-genai';
 import wav from 'wav';
 import { ModelReference } from 'genkit/model';
@@ -52,7 +52,7 @@ async function toWav(
 
 // Helper to find the first available model from a preferred list
 async function getAvailableModel(preferredModels: ModelReference<any>[]): Promise<ModelReference<any>> {
-    const { models } = await listModels();
+    const models = await ai.registry.listModels();
     const availableModelIds = new Set(models.map(m => m.name));
   
     for (const model of preferredModels) {
