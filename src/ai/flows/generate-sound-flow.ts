@@ -9,8 +9,9 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
-import { googleAI } from '@genkit-ai/google-genai';
+import { googleAI, listModels } from '@genkit-ai/google-genai';
 import wav from 'wav';
+import { ModelReference } from 'genkit/model';
 
 // Define available voices for variety
 const voices = [
@@ -49,6 +50,21 @@ async function toWav(
     });
 }
 
+// Helper to find the first available model from a preferred list
+async function getAvailableModel(preferredModels: ModelReference<any>[]): Promise<ModelReference<any>> {
+    const { models } = await listModels();
+    const availableModelIds = new Set(models.map(m => m.name));
+  
+    for (const model of preferredModels) {
+      if (availableModelIds.has(model.name)) {
+        console.log(`Using available model: ${model.name}`);
+        return model;
+      }
+    }
+  
+    throw new Error('None of the preferred text generation models are available.');
+}
+
 
 const GenerateSoundInputSchema = z.object({
   cardName: z.string().describe('The name of the Magic: The Gathering card.'),
@@ -73,7 +89,6 @@ const phrasePrompt = ai.definePrompt({
     name: 'generateCardPhrasePrompt',
     input: { schema: z.object({ cardName: z.string(), oracleText: z.string() }) },
     output: { schema: z.object({ phrase: z.string() }) },
-    model: 'googleai/gemini-1.5-flash',
     prompt: `You are a creative and witty scriptwriter for a popular Magic: The Gathering comedy show.
 Your task is to write a very short, funny, and clever phrase (maximum 5 words) to remind opponents about a card's trigger or main ability.
 The phrase should be inspired by the card's name: '{{{cardName}}}' and its rules text: '{{{oracleText}}}'.
@@ -95,8 +110,15 @@ const generateSoundFlow = ai.defineFlow(
     outputSchema: GenerateSoundOutputSchema,
   },
   async (input) => {
-    // Step 1: Generate the phrase
-    const phraseResponse = await phrasePrompt({ cardName: input.cardName, oracleText: input.oracleText });
+    // Step 1: Dynamically select an available model and generate the phrase
+    const textModel = await getAvailableModel([
+        googleAI.model('gemini-1.5-flash'),
+        googleAI.model('gemini-1.0-pro'),
+    ]);
+    const phraseResponse = await phrasePrompt.generate({
+        input: { cardName: input.cardName, oracleText: input.oracleText },
+        model: textModel,
+    });
     const phrase = phraseResponse.output?.phrase;
 
     if (!phrase) {
