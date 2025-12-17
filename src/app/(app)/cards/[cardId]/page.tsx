@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams } from 'next/navigation';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { getCard, getSoundsForCard, deleteSound, uploadSound, getUserProfile, updateUserProfile, toggleFavorite } from '@/lib/firestore';
 import { SoundboardCard, Sound } from '@/lib/types';
 import { useAuth } from '@/hooks/use-auth';
@@ -13,6 +13,7 @@ import { useToast } from '@/hooks/use-toast';
 import { generateSound } from '@/ai/flows/generate-sound-flow';
 import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 function SoundPlayer({ sound }: { sound: Sound }) {
     const [isPlaying, setIsPlaying] = useState(false);
@@ -145,7 +146,8 @@ export default function CardDetailPage() {
         try {
             const { phrase, audioDataUri } = await generateSound({
                 cardName: card.name,
-                cardArtist: card.artist
+                cardArtist: card.artist,
+                oracleText: card.oracleText || '',
             });
             
             const response = await fetch(audioDataUri);
@@ -259,6 +261,13 @@ export default function CardDetailPage() {
                                     )}
                                 </div>
                             </CardTitle>
+                             {card.oracleText && (
+                                <CardDescription>
+                                    <ScrollArea className="h-24 w-full rounded-md border p-4 text-xs">
+                                        {card.oracleText}
+                                    </ScrollArea>
+                                </CardDescription>
+                            )}
                         </CardHeader>
                         <CardContent>
                             {sounds.length > 0 ? (

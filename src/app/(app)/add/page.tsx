@@ -18,6 +18,7 @@ interface ScryfallCard {
         normal: string;
     };
     artist: string;
+    oracle_text?: string;
 }
 
 export default function AddCardPage() {

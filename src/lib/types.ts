@@ -3,6 +3,7 @@ export interface SoundboardCard {
     name: string;
     imageUrl: string;
     artist: string;
+    oracleText?: string | null;
     isFavorite?: boolean;
     createdAt: any; // Firestore Timestamp
 }

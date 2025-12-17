@@ -14,6 +14,7 @@ interface ScryfallCard {
         normal: string;
     };
     artist: string;
+    oracle_text?: string;
 }
 
 export const useSoundboardCards = () => {
@@ -140,6 +141,7 @@ export const addCardToSoundboard = async (userId: string, card: ScryfallCard) =>
         name: card.name,
         imageUrl: card.image_uris.normal,
         artist: card.artist,
+        oracleText: card.oracle_text || null,
     };
 
     try {

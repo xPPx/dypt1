@@ -53,6 +53,7 @@ async function toWav(
 const GenerateSoundInputSchema = z.object({
   cardName: z.string().describe('The name of the Magic: The Gathering card.'),
   cardArtist: z.string().describe('The artist of the card artwork.'),
+  oracleText: z.string().describe("The card's rules text (oracle text)."),
 });
 export type GenerateSoundInput = z.infer<typeof GenerateSoundInputSchema>;
 
@@ -70,17 +71,17 @@ export async function generateSound(input: GenerateSoundInput): Promise<Generate
 // 1. A prompt to generate the funny phrase
 const phrasePrompt = ai.definePrompt({
     name: 'generateCardPhrasePrompt',
-    input: { schema: z.object({ cardName: z.string() }) },
+    input: { schema: z.object({ cardName: z.string(), oracleText: z.string() }) },
     output: { schema: z.object({ phrase: z.string() }) },
     model: 'googleai/gemini-1.5-flash-latest',
     prompt: `You are a creative and witty scriptwriter for a popular Magic: The Gathering comedy show.
-Your task is to write a very short, funny, and clever phrase (maximum 5 words) to remind opponents about a card's trigger.
-The phrase should be inspired by the card's name: '{{{cardName}}}'.
+Your task is to write a very short, funny, and clever phrase (maximum 5 words) to remind opponents about a card's trigger or main ability.
+The phrase should be inspired by the card's name: '{{{cardName}}}' and its rules text: '{{{oracleText}}}'.
 It should be in English. You can occasionally suggest a specific, well-known accent (like German, French, Scottish) if it fits the card's theme, but don't do it every time.
 
-Example for card 'Solemn Simulacrum': "A gift... with consequences."
-Example for card 'Rhystic Study': "Did you pay the one?"
-Example for card 'Dockside Extortionist': "My treasure now, savvy?"
+Example for card 'Solemn Simulacrum' with text "When Solemn Simulacrum enters the battlefield, you may search your library for a basic land card, put it onto the battlefield tapped, then shuffle. When Solemn Simulacrum dies, you may draw a card.": "A gift... with consequences."
+Example for card 'Rhystic Study' with text "Whenever an opponent casts a spell, you may draw a card unless that player pays {1}.": "Do you pay the one?"
+Example for card 'Dockside Extortionist' with text "When Dockside Extortionist enters the battlefield, create X Treasure tokens, where X is the number of artifacts and enchantments your opponents control.": "My treasure now, savvy?"
 
 Generate a new phrase for the card: '{{{cardName}}}'`,
 });
@@ -95,7 +96,7 @@ const generateSoundFlow = ai.defineFlow(
   },
   async (input) => {
     // Step 1: Generate the phrase
-    const phraseResponse = await phrasePrompt({ cardName: input.cardName });
+    const phraseResponse = await phrasePrompt({ cardName: input.cardName, oracleText: input.oracleText });
     const phrase = phraseResponse.output?.phrase;
 
     if (!phrase) {
