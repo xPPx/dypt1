@@ -8,8 +8,8 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { z } from 'genkit';
-import { googleAI, listModels } from '@genkit-ai/google-genai';
+import { z, listModels } from 'genkit';
+import { googleAI } from '@genkit-ai/google-genai';
 import wav from 'wav';
 import { ModelReference } from 'genkit/model';
 
