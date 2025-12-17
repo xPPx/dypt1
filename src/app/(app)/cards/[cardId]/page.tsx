@@ -8,10 +8,13 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { getCard, getSoundsForCard, deleteSound, uploadSound, getUserProfile, updateUserProfile, toggleFavorite } from '@/lib/firestore';
 import { SoundboardCard, Sound } from '@/lib/types';
 import { useAuth } from '@/hooks/use-auth';
-import { PlusCircle, Music, Trash2, Pause, Play, Loader2, Heart } from 'lucide-react';
+import { Music, Trash2, Pause, Play, Loader2, Heart, WandSparkles } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { generateSound } from '@/ai/flows/generate-sound-flow';
 import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
@@ -79,9 +82,22 @@ function SoundPlayer({ sound }: { sound: Sound }) {
     );
 }
 
-const MAX_SOUNDS_PER_CARD = 3;
-const MAX_SOUNDS_PER_USER = 5;
-const GENERATION_COOLDOWN_MS = 60000; // 60 seconds
+const personalityOptions = [
+    { id: 'saltLevel', label: 'Salt Level', description: 'Polite to extremely salty' },
+    { id: 'goblinicity', label: 'Goblin-icity', description: 'Shakespearian to chaotic goblin' },
+    { id: 'triggerPanic', label: 'Trigger Panic', description: 'Calm and slow to high-speed auctioneer' },
+    { id: 'edgelord', label: 'Edgelord Slider', description: 'Bright and heroic to dark and brooding' },
+    { id: 'fourthWallBreak', label: 'Fourth Wall Breaker', description: 'Stays in character to complains about sleeves' },
+    { id: 'sarcasm', label: 'Sarcasm Dial', description: 'Genuinely helpful to dripping with condescension' },
+    { id: 'mythicRarityEgo', label: 'Mythic Rarity Ego', description: 'Humble token to arrogant win-con' },
+    { id: 'ancientLore', label: 'Ancient Lore Filter', description: 'Modern slang to archaic language' },
+    { id: 'dadJoke', label: 'Dad Joke Intensity', description: 'No puns to maximum pun-ishment' },
+    { id: 'drunkenDwarf', label: 'Drunken Dwarf Factor', description: 'Sober to slurring tavern energy' },
+];
+
+const MAX_SOUNDS_PER_CARD = 5;
+const MAX_SOUNDS_PER_USER = 15;
+const GENERATION_COOLDOWN_MS = 30000; // 30 seconds
 
 export default function CardDetailPage() {
     const params = useParams();
@@ -92,8 +108,13 @@ export default function CardDetailPage() {
     const [lastGenerationTime, setLastGenerationTime] = useState(0);
     const [loading, setLoading] = useState(true);
     const [isGenerating, setIsGenerating] = useState(false);
+    const [dialogOpen, setDialogOpen] = useState(false);
     const { user } = useAuth();
     const { toast } = useToast();
+    
+    const [personalityValues, setPersonalityValues] = useState<Record<string, number>>(() =>
+        personalityOptions.reduce((acc, option) => ({ ...acc, [option.id]: 3 }), {})
+    );
 
     useEffect(() => {
         if (!user || !cardId) return;
@@ -129,14 +150,14 @@ export default function CardDetailPage() {
             return { canGenerate: false, disabledReason: `You have reached your limit of ${MAX_SOUNDS_PER_USER} generated sounds.` };
         }
         const timeSinceLast = Date.now() - lastGenerationTime;
-        if (timeSinceLast < GENERATION_COOLDOWN_MS) {
+        if (timeSinceLast < GENERATION_COOLDOWN_MS && !isGenerating) { // don't show cooldown while generating
             const timeLeft = Math.ceil((GENERATION_COOLDOWN_MS - timeSinceLast) / 1000);
             return { canGenerate: false, disabledReason: `Please wait ${timeLeft} seconds before generating another sound.` };
         }
 
         return { canGenerate: true, disabledReason: null };
 
-    }, [sounds.length, userSoundCount, lastGenerationTime]);
+    }, [sounds.length, userSoundCount, lastGenerationTime, isGenerating]);
 
 
     const handleGenerateSound = async () => {
@@ -144,11 +165,14 @@ export default function CardDetailPage() {
         setIsGenerating(true);
 
         try {
-            const { phrase, audioDataUri } = await generateSound({
+            const input = {
                 cardName: card.name,
                 cardArtist: card.artist,
                 oracleText: card.oracleText || '',
-            });
+                ...personalityValues,
+            };
+
+            const { phrase, audioDataUri } = await generateSound(input);
             
             const response = await fetch(audioDataUri);
             const blob = await response.blob();
@@ -167,6 +191,7 @@ export default function CardDetailPage() {
                 title: "Sound Generated!",
                 description: `Phrase: "${phrase}"`,
             });
+            setDialogOpen(false);
         } catch (error) {
             console.error("Error generating sound:", error);
             toast({
@@ -177,6 +202,10 @@ export default function CardDetailPage() {
         } finally {
             setIsGenerating(false);
         }
+    };
+    
+    const handleSliderChange = (id: string, value: number[]) => {
+        setPersonalityValues(prev => ({...prev, [id]: value[0]}));
     };
 
     const handleToggleFavorite = async () => {
@@ -201,14 +230,65 @@ export default function CardDetailPage() {
     }
 
     const generateButton = (
-        <Button size="sm" onClick={handleGenerateSound} disabled={isGenerating || !canGenerate}>
-            {isGenerating ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-                <PlusCircle className="mr-2 h-4 w-4" />
-            )}
-            Generate Sound
-        </Button>
+        <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+            <Tooltip>
+                <TooltipTrigger asChild>
+                     <div className="inline-block">
+                        <DialogTrigger asChild>
+                            <Button size="sm" disabled={isGenerating || !canGenerate}>
+                                <WandSparkles className="mr-2 h-4 w-4" />
+                                Generate Custom Sound
+                            </Button>
+                        </DialogTrigger>
+                    </div>
+                </TooltipTrigger>
+                {disabledReason && <TooltipContent><p>{disabledReason}</p></TooltipContent>}
+            </Tooltip>
+            <DialogContent className="sm:max-w-2xl">
+                <DialogHeader>
+                    <DialogTitle>Customize Your Sound</DialogTitle>
+                    <DialogDescription>
+                        Adjust the personality sliders to create a unique voice line for {card.name}.
+                    </DialogDescription>
+                </DialogHeader>
+                <ScrollArea className="max-h-[60vh] pr-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6 py-4">
+                        {personalityOptions.map((option) => (
+                             <div key={option.id} className="space-y-3">
+                                <div className="flex justify-between items-center">
+                                    <Label htmlFor={option.id} className="font-semibold">{option.label}</Label>
+                                    <span className="text-sm font-bold text-primary w-4 text-center">{personalityValues[option.id]}</span>
+                                </div>
+                                <div className="flex items-center gap-4">
+                                     <span className="text-xs text-muted-foreground">1</span>
+                                     <Slider
+                                        id={option.id}
+                                        min={1}
+                                        max={5}
+                                        step={1}
+                                        value={[personalityValues[option.id]]}
+                                        onValueChange={(value) => handleSliderChange(option.id, value)}
+                                        disabled={isGenerating}
+                                    />
+                                    <span className="text-xs text-muted-foreground">5</span>
+                                </div>
+                                <p className="text-xs text-muted-foreground">{option.description}</p>
+                            </div>
+                        ))}
+                    </div>
+                </ScrollArea>
+                <DialogFooter>
+                    <Button type="button" onClick={handleGenerateSound} disabled={isGenerating}>
+                         {isGenerating ? (
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        ) : (
+                            <WandSparkles className="mr-2 h-4 w-4" />
+                        )}
+                        Generate
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     );
 
     return (
@@ -246,19 +326,7 @@ export default function CardDetailPage() {
                                             <p>{card.isFavorite ? "Remove from Favorites" : "Add to Favorites"}</p>
                                         </TooltipContent>
                                     </Tooltip>
-
-                                    {disabledReason ? (
-                                        <Tooltip>
-                                            <TooltipTrigger asChild>
-                                                <div className="inline-block">{generateButton}</div>
-                                            </TooltipTrigger>
-                                            <TooltipContent>
-                                                <p>{disabledReason}</p>
-                                            </TooltipContent>
-                                        </Tooltip>
-                                    ) : (
-                                        generateButton
-                                    )}
+                                    {generateButton}
                                 </div>
                             </CardTitle>
                              {card.oracleText && (
@@ -279,7 +347,7 @@ export default function CardDetailPage() {
                             ) : (
                                 isGenerating ? (
                                     <div className="text-center text-muted-foreground">
-                                        <p>Generating a new sound for you...</p>
+                                        <p>Generating your custom sound...</p>
                                         <p className="text-xs mt-2">This may take a moment.</p>
                                     </div>
                                 ) : (

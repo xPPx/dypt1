@@ -70,6 +70,16 @@ const GenerateSoundInputSchema = z.object({
   cardName: z.string().describe('The name of the Magic: The Gathering card.'),
   cardArtist: z.string().describe('The artist of the card artwork.'),
   oracleText: z.string().describe("The card's rules text (oracle text)."),
+  saltLevel: z.number().min(1).max(5).default(3),
+  goblinicity: z.number().min(1).max(5).default(3),
+  triggerPanic: z.number().min(1).max(5).default(3),
+  edgelord: z.number().min(1).max(5).default(3),
+  fourthWallBreak: z.number().min(1).max(5).default(3),
+  sarcasm: z.number().min(1).max(5).default(3),
+  mythicRarityEgo: z.number().min(1).max(5).default(3),
+  ancientLore: z.number().min(1).max(5).default(3),
+  dadJoke: z.number().min(1).max(5).default(3),
+  drunkenDwarf: z.number().min(1).max(5).default(3),
 });
 export type GenerateSoundInput = z.infer<typeof GenerateSoundInputSchema>;
 
@@ -84,17 +94,26 @@ export async function generateSound(input: GenerateSoundInput): Promise<Generate
   return generateSoundFlow(input);
 }
 
-// 1. Define the prompt structure without a model
+// 1. Define the prompt structure
 const phrasePromptTemplate = `You are a creative and witty scriptwriter for a popular Magic: The Gathering comedy show.
-Your task is to write a very short, funny, and clever phrase (maximum 5 words) to remind opponents about a card's trigger or main ability.
-The phrase should be inspired by the card's name: '{{{cardName}}}' and its rules text: '{{{oracleText}}}'.
-It should be in English. You can occasionally suggest a specific, well-known accent (like German, French, Scottish) if it fits the card's theme, but don't do it every time.
+Your task is to write a very short, clever phrase (max 10 words) for a card's trigger or ability, based on several "personality" sliders.
+The card's name is '{{{cardName}}}' and its rules text is: '{{{oracleText}}}'.
 
-Example for card 'Solemn Simulacrum' with text "When Solemn Simulacrum enters the battlefield, you may search your library for a basic land card, put it onto the battlefield tapped, then shuffle. When Solemn Simulacrum dies, you may draw a card.": "A gift... with consequences."
-Example for card 'Rhystic Study' with text "Whenever an opponent casts a spell, you may draw a card unless that player pays {1}.": "Do you pay the one?"
-Example for card 'Dockside Extortionist' with text "When Dockside Extortionist enters the battlefield, create X Treasure tokens, where X is the number of artifacts and enchantments your opponents control.": "My treasure now, savvy?"
+Interpret the following personality sliders on a scale of 1 to 5:
 
-Generate a new phrase for the card: '{{{cardName}}}'`;
+1.  **Salt Level ({{{saltLevel}}}):** 1 is polite, 5 is extremely salty and passive-aggressive. (e.g., at 5: "Oh, sure, another island. How original.")
+2.  **Goblin-icity ({{{goblinicity}}}):** 1 is Shakespearian English, 5 is chaotic goblin screeching with simple words. (e.g., at 5: "Me find shiny! More shiny for me!")
+3.  **Trigger Panic ({{{triggerPanic}}}):** 1 is calm and slow, 5 is a high-speed, urgent delivery. (e.g., at 5: "DONTFORGETTHECARDDRAWWHENIDO!")
+4.  **Edgelord ({{{edgelord}}}):** 1 is bright and heroic, 5 is a dark, brooding personality with talk of darkness and the abyss. (e.g., at 5: "From the eternal abyss, I claim your life total.")
+5.  **Fourth Wall Break ({{{fourthWallBreak}}}):** 1 stays in character, 5 acknowledges it's a card in a game. (e.g., at 5: "Hey, stop bending my corner! These sleeves aren't cheap.")
+6.  **Sarcasm ({{{sarcasm}}}):** 1 is genuinely helpful, 5 is dripping with condescension. (e.g., at 5: "Oh look, you cast a spell. Wow. I'm so impressed. Truly.")
+7.  **Mythic Rarity Ego ({{{mythicRarityEgo}}}):** 1 is a humble 1/1 token, 5 is an arrogant, expensive win-condition. (e.g., at 5: "Kneel before me, for I am the win-con your wallet can barely afford.")
+8.  **Ancient Lore ({{{ancientLore}}}):** 1 uses modern slang, 5 uses archaic, high-fantasy language. (e.g., at 5: "Hark! The prophecy of the stack hath been fulfilled!")
+9.  **Dad Joke Intensity ({{{dadJoke}}}):** 1 has no puns, 5 forces a pun based on the card name or art. (e.g., for 'Llanowar Elves': "I'm here to help your 'man'-a pool.")
+10. **Drunken Dwarf Factor ({{{drunkenDwarf}}}):** 1 is sober, 5 is slurring, hiccuping, and has tavern energy. (e.g., at 5: "Oi, pass the... *hic*... treasure token.")
+
+GENERATE ONLY THE PHRASE. Do not add quotation marks or any extra text.`;
+
 
 // 2. The main flow
 const generateSoundFlow = ai.defineFlow(
@@ -114,7 +133,7 @@ const generateSoundFlow = ai.defineFlow(
     const phraseResponse = await ai.generate({
         model: textModel,
         prompt: phrasePromptTemplate,
-        input: { cardName: input.cardName, oracleText: input.oracleText },
+        input,
         output: {
             schema: z.object({
                 phrase: z.string(),
