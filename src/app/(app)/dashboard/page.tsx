@@ -1,10 +1,33 @@
+'use client';
+
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { PlusCircle } from 'lucide-react';
+import { useSoundboardCards } from '@/lib/firestore';
+import Image from 'next/image';
+import { Card, CardContent } from '@/components/ui/card';
+import { SoundboardCard } from '@/lib/types';
+
+function SoundboardCardDisplay({ card }: { card: SoundboardCard }) {
+  return (
+    <Card className="overflow-hidden">
+      <CardContent className="p-0">
+        <div className="relative aspect-[240/335]">
+            <Image
+                src={card.imageUrl}
+                alt={card.name}
+                fill
+                className="object-cover"
+                sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, (max-width: 1024px) 25vw, 20vw"
+            />
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
 
 export default function DashboardPage() {
-  // In a real application, you would fetch user's cards from Firestore here.
-  const cards: any[] = [];
+  const { cards, loading } = useSoundboardCards();
 
   return (
     <div className="space-y-8">
@@ -17,8 +40,12 @@ export default function DashboardPage() {
           </Link>
         </Button>
       </div>
-
-      {cards.length === 0 ? (
+      
+      {loading ? (
+         <div className="flex justify-center items-center py-24">
+            <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+        </div>
+      ) : cards.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-muted-foreground/30 py-24 text-center">
           <h2 className="text-2xl font-semibold tracking-tight">
             Your soundboard is empty
@@ -34,14 +61,10 @@ export default function DashboardPage() {
           </Button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
-          {/*
-            When cards are fetched, they will be mapped here.
-            Example:
-            {cards.map(card => (
-              <SoundboardCard key={card.id} card={card} />
-            ))}
-          */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+          {cards.map(card => (
+            <SoundboardCardDisplay key={card.id} card={card} />
+          ))}
         </div>
       )}
     </div>

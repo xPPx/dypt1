@@ -2,10 +2,14 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Search } from "lucide-react";
+import { Search, CheckCircle } from "lucide-react";
 import { useState } from "react";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/hooks/use-auth";
+import { addCardToSoundboard } from "@/lib/firestore";
+import { useToast } from "@/hooks/use-toast";
+import { useSoundboardCards } from "@/lib/firestore";
 
 interface ScryfallCard {
     id: string;
@@ -21,6 +25,11 @@ export default function AddCardPage() {
     const [results, setResults] = useState<ScryfallCard[]>([]);
     const [loading, setLoading] = useState(false);
     const [searched, setSearched] = useState(false);
+    
+    const { user } = useAuth();
+    const { toast } = useToast();
+    const { cards: soundboardCards } = useSoundboardCards();
+    const soundboardCardIds = new Set(soundboardCards.map(c => c.id));
 
     const handleSearch = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -45,6 +54,32 @@ export default function AddCardPage() {
             setLoading(false);
         }
     };
+
+    const handleAddCard = async (card: ScryfallCard) => {
+        if (!user) {
+            toast({
+                variant: "destructive",
+                title: "Not logged in",
+                description: "You must be logged in to add a card.",
+            });
+            return;
+        }
+
+        try {
+            await addCardToSoundboard(user.uid, card);
+            toast({
+                title: "Card Added!",
+                description: `${card.name} has been added to your soundboard.`,
+            });
+        } catch (error) {
+            console.error(error);
+            toast({
+                variant: "destructive",
+                title: "Uh oh! Something went wrong.",
+                description: "Could not add card to soundboard.",
+            });
+        }
+    }
 
   return (
     <div className="space-y-8">
@@ -79,7 +114,9 @@ export default function AddCardPage() {
                     </div>
                 ) : results.length > 0 ? (
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-                        {results.map((card) => card.image_uris?.normal && (
+                        {results.map((card) => {
+                            const isAdded = soundboardCardIds.has(card.id);
+                            return card.image_uris?.normal && (
                             <div key={card.id} className="group relative">
                                 <Image
                                     src={card.image_uris.normal}
@@ -89,10 +126,17 @@ export default function AddCardPage() {
                                     className="rounded-lg shadow-md transition-transform duration-300 group-hover:scale-105"
                                 />
                                 <div className="absolute inset-0 bg-black/70 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-lg">
-                                    <Button variant="secondary">Add to Board</Button>
+                                    {isAdded ? (
+                                        <Button variant="secondary" disabled className="cursor-not-allowed">
+                                            <CheckCircle className="mr-2 h-4 w-4" />
+                                            Added
+                                        </Button>
+                                    ) : (
+                                        <Button variant="secondary" onClick={() => handleAddCard(card)}>Add to Board</Button>
+                                    )}
                                 </div>
                             </div>
-                        ))}
+                        )})}
                     </div>
                 ) : (
                     <div className="text-center text-muted-foreground">
