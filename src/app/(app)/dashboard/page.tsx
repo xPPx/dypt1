@@ -1,8 +1,10 @@
+
 'use client';
 
+import { useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { PlusCircle, Heart } from 'lucide-react';
+import { PlusCircle, Heart, Star } from 'lucide-react';
 import { useSoundboardCards, toggleFavorite } from '@/lib/firestore';
 import Image from 'next/image';
 import { Card, CardContent } from '@/components/ui/card';
@@ -11,6 +13,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 
 function SoundboardCardDisplay({ card }: { card: SoundboardCard }) {
@@ -69,8 +72,43 @@ function SoundboardCardDisplay({ card }: { card: SoundboardCard }) {
   )
 }
 
+function CardGrid({ cards }: { cards: SoundboardCard[] }) {
+    if (cards.length === 0) return null;
+    return (
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+          {cards.map(card => (
+            <SoundboardCardDisplay key={card.id} card={card} />
+          ))}
+        </div>
+    )
+}
+
+function EmptyState({ isFavoritesTab }: { isFavoritesTab: boolean }) {
+    return (
+        <div className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-muted-foreground/30 py-24 text-center">
+            <h2 className="text-2xl font-semibold tracking-tight">
+                {isFavoritesTab ? "No favorites yet" : "Your soundboard is empty"}
+            </h2>
+            <p className="mt-2 text-muted-foreground">
+                {isFavoritesTab ? "Click the heart on a card to add it here." : "Get started by adding your first card."}
+            </p>
+            {!isFavoritesTab && (
+                <Button className="mt-6" asChild>
+                    <Link href="/add">
+                    <PlusCircle className="mr-2 h-4 w-4" />
+                    Add a Card
+                    </Link>
+                </Button>
+            )}
+        </div>
+    )
+}
+
+
 export default function DashboardPage() {
   const { cards, loading } = useSoundboardCards();
+  
+  const favoriteCards = useMemo(() => cards.filter(card => card.isFavorite), [cards]);
 
   return (
     <div className="space-y-8">
@@ -88,28 +126,23 @@ export default function DashboardPage() {
          <div className="flex justify-center items-center py-24">
             <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
         </div>
-      ) : cards.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-muted-foreground/30 py-24 text-center">
-          <h2 className="text-2xl font-semibold tracking-tight">
-            Your soundboard is empty
-          </h2>
-          <p className="mt-2 text-muted-foreground">
-            Get started by adding your first card.
-          </p>
-          <Button className="mt-6" asChild>
-            <Link href="/add">
-              <PlusCircle className="mr-2 h-4 w-4" />
-              Add a Card
-            </Link>
-          </Button>
-        </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-          {cards.map(card => (
-            <SoundboardCardDisplay key={card.id} card={card} />
-          ))}
-        </div>
+        <Tabs defaultValue="home">
+            <TabsList className="grid w-full grid-cols-2 max-w-sm">
+                <TabsTrigger value="home">Home</TabsTrigger>
+                <TabsTrigger value="favorites">
+                    <Heart className="mr-2 h-4 w-4" /> Favorites
+                </TabsTrigger>
+            </TabsList>
+            <TabsContent value="home" className="mt-6">
+                {cards.length > 0 ? <CardGrid cards={cards} /> : <EmptyState isFavoritesTab={false} />}
+            </TabsContent>
+            <TabsContent value="favorites" className="mt-6">
+                {favoriteCards.length > 0 ? <CardGrid cards={favoriteCards} /> : <EmptyState isFavoritesTab={true} />}
+            </TabsContent>
+        </Tabs>
       )}
     </div>
   );
 }
+
