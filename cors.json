@@ -1,0 +1,13 @@
+[
+  {
+    "origin": ["*"],
+    "method": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    "responseHeader": [
+      "Content-Type",
+      "Access-Control-Allow-Origin",
+      "X-Goog-Resumable",
+      "X-Goog-Meta-Uploader-Client-Version"
+    ],
+    "maxAgeSeconds": 3600
+  }
+]
