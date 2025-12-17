@@ -48,11 +48,7 @@ export default function Header() {
              <div className="h-8 w-8 animate-pulse rounded-full bg-muted" />
           ) : user ? (
             <UserNav />
-          ) : (
-            <Button asChild variant="ghost" size="sm">
-               <Link href="/">Sign In</Link>
-            </Button>
-          )}
+          ) : null}
         </div>
       </div>
     </header>
