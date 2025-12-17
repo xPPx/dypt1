@@ -12,10 +12,10 @@ import { Check } from 'lucide-react';
 
 const features = [
   "Search for any Magic: The Gathering card",
-  "Listen to community-submitted voice lines",
-  "Record your own voice lines with transcription",
-  "Upload audio files for your favorite cards",
-  "Create a personalized soundboard",
+  "Generate witty voice lines with AI for card triggers",
+  "Build a personalized soundboard of your favorite cards",
+  "Favorite your most-used cards for quick access",
+  "Listen to unique, AI-generated audio for each line",
 ];
 
 export default function Home() {
@@ -50,7 +50,7 @@ export default function Home() {
               Your Personal Magic: The Gathering Soundboard.
             </p>
             <p className="max-w-xl">
-              Bring your favorite Magic cards to life. Find cards, listen to community voice lines, or record your own to build the ultimate soundboard.
+             Bring your favorite Magic cards to life. Use AI to generate unique, funny voice lines for card triggers and build the ultimate soundboard.
             </p>
             <div className="mt-4">
               <LoginButton />
