@@ -5,11 +5,12 @@ import { useParams } from 'next/navigation';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { getCard, getSoundsForCard, deleteSound } from '@/lib/firestore';
+import { getCard, getSoundsForCard, deleteSound, uploadSound } from '@/lib/firestore';
 import { SoundboardCard, Sound } from '@/lib/types';
 import { useAuth } from '@/hooks/use-auth';
-import { PlusCircle, Music, Trash2, Pause, Play } from 'lucide-react';
+import { PlusCircle, Music, Trash2, Pause, Play, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { generateSound } from '@/ai/flows/generate-sound-flow';
 
 function SoundPlayer({ sound }: { sound: Sound }) {
     const [isPlaying, setIsPlaying] = useState(false);
@@ -81,7 +82,9 @@ export default function CardDetailPage() {
     const [card, setCard] = useState<SoundboardCard | null>(null);
     const [sounds, setSounds] = useState<Sound[]>([]);
     const [loading, setLoading] = useState(true);
+    const [isGenerating, setIsGenerating] = useState(false);
     const { user } = useAuth();
+    const { toast } = useToast();
 
     useEffect(() => {
         if (!user || !cardId) return;
@@ -101,8 +104,36 @@ export default function CardDetailPage() {
     }, [user, cardId]);
 
     const handleGenerateSound = async () => {
-        // AI generation logic will go here
-        alert("Sound generation coming soon!");
+        if (!card || !user) return;
+        setIsGenerating(true);
+
+        try {
+            const { phrase, audioDataUri } = await generateSound({
+                cardName: card.name,
+                cardArtist: card.artist
+            });
+            
+            // Convert data URI to blob
+            const response = await fetch(audioDataUri);
+            const blob = await response.blob();
+
+            // Upload to storage and save metadata to firestore
+            await uploadSound(user.uid, card.id, phrase, blob);
+
+            toast({
+                title: "Sound Generated!",
+                description: `Phrase: "${phrase}"`,
+            });
+        } catch (error) {
+            console.error("Error generating sound:", error);
+            toast({
+                variant: "destructive",
+                title: "Oh no! Something went wrong.",
+                description: "Could not generate sound. Please try again later.",
+            });
+        } finally {
+            setIsGenerating(false);
+        }
     };
     
     if (loading) {
@@ -135,8 +166,12 @@ export default function CardDetailPage() {
                     <CardHeader>
                         <CardTitle className="flex justify-between items-center">
                             <span>{card.name}</span>
-                            <Button size="sm" onClick={handleGenerateSound}>
-                                <PlusCircle className="mr-2 h-4 w-4" />
+                            <Button size="sm" onClick={handleGenerateSound} disabled={isGenerating}>
+                                {isGenerating ? (
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                ) : (
+                                    <PlusCircle className="mr-2 h-4 w-4" />
+                                )}
                                 Generate Sound
                             </Button>
                         </CardTitle>
@@ -149,7 +184,14 @@ export default function CardDetailPage() {
                                 ))}
                             </div>
                         ) : (
-                            <p className="text-muted-foreground">No sounds have been generated for this card yet.</p>
+                             isGenerating ? (
+                                <div className="text-center text-muted-foreground">
+                                    <p>Generating a new sound for you...</p>
+                                    <p className="text-xs mt-2">This may take a moment.</p>
+                                </div>
+                            ) : (
+                                <p className="text-muted-foreground">No sounds have been generated for this card yet.</p>
+                            )
                         )}
                     </CardContent>
                 </Card>
@@ -157,3 +199,5 @@ export default function CardDetailPage() {
         </div>
     );
 }
+
+    
