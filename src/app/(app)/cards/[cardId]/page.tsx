@@ -5,16 +5,11 @@ import { useParams } from 'next/navigation';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { getCard, getSoundsForCard, uploadSound, deleteSound } from '@/lib/firestore';
+import { getCard, getSoundsForCard, deleteSound } from '@/lib/firestore';
 import { SoundboardCard, Sound } from '@/lib/types';
 import { useAuth } from '@/hooks/use-auth';
-import { PlusCircle, Music, Trash2, Mic, Upload, X, Pause, Play, Waveform } from 'lucide-react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "@/components/ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PlusCircle, Music, Trash2, Pause, Play } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { Label } from '@/components/ui/label';
-import { Input } from '@/components/ui/input';
-
 
 function SoundPlayer({ sound }: { sound: Sound }) {
     const [isPlaying, setIsPlaying] = useState(false);
@@ -80,160 +75,12 @@ function SoundPlayer({ sound }: { sound: Sound }) {
     );
 }
 
-function RecordAudio({ cardId, onUploadComplete }: { cardId: string, onUploadComplete: () => void }) {
-    const [isRecording, setIsRecording] = useState(false);
-    const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
-    const [soundName, setSoundName] = useState('');
-    const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-    const audioChunksRef = useRef<Blob[]>([]);
-    const { user } = useAuth();
-    const { toast } = useToast();
-    const [isUploading, setIsUploading] = useState(false);
-
-    const startRecording = async () => {
-        try {
-            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            mediaRecorderRef.current = new MediaRecorder(stream);
-            mediaRecorderRef.current.ondataavailable = (event) => {
-                audioChunksRef.current.push(event.data);
-            };
-            mediaRecorderRef.current.onstop = () => {
-                const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-                setAudioBlob(blob);
-                audioChunksRef.current = [];
-            };
-            mediaRecorderRef.current.start();
-            setIsRecording(true);
-        } catch (error) {
-            console.error("Error accessing microphone:", error);
-            toast({ variant: "destructive", title: "Microphone not available", description: "Please check your microphone permissions."});
-        }
-    };
-
-    const stopRecording = () => {
-        if (mediaRecorderRef.current && isRecording) {
-            mediaRecorderRef.current.stop();
-            setIsRecording(false);
-        }
-    };
-
-    const handleUpload = async () => {
-        if (!audioBlob || !soundName.trim() || !user) return;
-        setIsUploading(true);
-        try {
-            await uploadSound(user.uid, cardId, soundName, audioBlob);
-            toast({ title: 'Sound uploaded!', description: 'Your recording has been added to the card.' });
-            reset();
-            onUploadComplete();
-        } catch (error) {
-            console.error("Error uploading recording:", error);
-            toast({ variant: "destructive", title: "Upload failed", description: "Could not upload the recorded sound."});
-        } finally {
-            setIsUploading(false);
-        }
-    };
-
-    const reset = () => {
-        setIsRecording(false);
-        setAudioBlob(null);
-        setSoundName('');
-    }
-
-    return (
-        <div className="space-y-4">
-            {!audioBlob ? (
-                <div className="flex flex-col items-center justify-center space-y-4">
-                    <Button onClick={isRecording ? stopRecording : startRecording} size="lg" className="w-24 h-24 rounded-full">
-                        {isRecording ? <Pause className="h-8 w-8" /> : <Mic className="h-8 w-8" />}
-                    </Button>
-                    <p className="text-muted-foreground">{isRecording ? "Recording..." : "Click to record"}</p>
-                </div>
-            ) : (
-                <div className="space-y-4">
-                    <h3 className="font-medium">Recording Complete</h3>
-                     <audio src={URL.createObjectURL(audioBlob)} controls className="w-full" />
-                    <Input 
-                        placeholder="Enter sound name" 
-                        value={soundName} 
-                        onChange={e => setSoundName(e.target.value)}
-                    />
-                    <div className="flex gap-2">
-                        <Button onClick={handleUpload} disabled={isUploading || !soundName.trim()}>
-                            {isUploading ? "Uploading..." : "Upload"}
-                        </Button>
-                        <Button variant="outline" onClick={reset}>Record Again</Button>
-                    </div>
-                </div>
-            )}
-        </div>
-    );
-}
-
-function UploadAudio({ cardId, onUploadComplete }: { cardId: string, onUploadComplete: () => void }) {
-    const [file, setFile] = useState<File | null>(null);
-    const [soundName, setSoundName] = useState('');
-    const { user } = useAuth();
-    const { toast } = useToast();
-    const [isUploading, setIsUploading] = useState(false);
-
-    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        if (e.target.files && e.target.files[0]) {
-            setFile(e.target.files[0]);
-        }
-    };
-
-    const handleUpload = async () => {
-        if (!file || !soundName.trim() || !user) return;
-        setIsUploading(true);
-        try {
-            await uploadSound(user.uid, cardId, soundName, file);
-            toast({ title: 'Sound uploaded!', description: `${soundName} has been added to the card.` });
-            reset();
-            onUploadComplete();
-        } catch (error) {
-            console.error("Error uploading file:", error);
-            toast({ variant: "destructive", title: "Upload failed", description: "Could not upload the sound file."});
-        } finally {
-            setIsUploading(false);
-        }
-    };
-    
-    const reset = () => {
-        setFile(null);
-        setSoundName('');
-    }
-
-    return (
-        <div className="space-y-4">
-            <div className="grid w-full max-w-sm items-center gap-1.5">
-                <Label htmlFor="sound-name">Sound Name</Label>
-                <Input 
-                    id="sound-name" 
-                    placeholder="E.g., 'Entry Quote'"
-                    value={soundName}
-                    onChange={e => setSoundName(e.target.value)}
-                />
-            </div>
-             <div className="grid w-full max-w-sm items-center gap-1.5">
-                <Label htmlFor="audio-file">Audio File</Label>
-                <Input id="audio-file" type="file" accept="audio/*" onChange={handleFileChange} />
-            </div>
-            {file && <p className="text-sm text-muted-foreground">Selected: {file.name}</p>}
-            <Button onClick={handleUpload} disabled={isUploading || !file || !soundName.trim()}>
-                {isUploading ? "Uploading..." : "Upload Sound"}
-            </Button>
-        </div>
-    );
-}
-
-
 export default function CardDetailPage() {
     const params = useParams();
     const cardId = params.cardId as string;
     const [card, setCard] = useState<SoundboardCard | null>(null);
     const [sounds, setSounds] = useState<Sound[]>([]);
     const [loading, setLoading] = useState(true);
-    const [isAddSoundOpen, setIsAddSoundOpen] = useState(false);
     const { user } = useAuth();
 
     useEffect(() => {
@@ -253,10 +100,11 @@ export default function CardDetailPage() {
         return () => unsubscribe();
     }, [user, cardId]);
 
-    const onUploadComplete = () => {
-        setIsAddSoundOpen(false);
+    const handleGenerateSound = async () => {
+        // AI generation logic will go here
+        alert("Sound generation coming soon!");
     };
-
+    
     if (loading) {
         return <div className="flex justify-center items-center py-24">
             <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
@@ -287,31 +135,10 @@ export default function CardDetailPage() {
                     <CardHeader>
                         <CardTitle className="flex justify-between items-center">
                             <span>{card.name}</span>
-                            <Dialog open={isAddSoundOpen} onOpenChange={setIsAddSoundOpen}>
-                                <DialogTrigger asChild>
-                                    <Button size="sm">
-                                        <PlusCircle className="mr-2 h-4 w-4" />
-                                        Add Sound
-                                    </Button>
-                                </DialogTrigger>
-                                <DialogContent>
-                                    <DialogHeader>
-                                        <DialogTitle>Add a New Sound</DialogTitle>
-                                    </DialogHeader>
-                                    <Tabs defaultValue="upload">
-                                        <TabsList className="grid w-full grid-cols-2">
-                                            <TabsTrigger value="upload"><Upload className="mr-2 h-4 w-4"/>Upload File</TabsTrigger>
-                                            <TabsTrigger value="record"><Mic className="mr-2 h-4 w-4"/>Record Audio</TabsTrigger>
-                                        </TabsList>
-                                        <TabsContent value="upload" className="pt-4">
-                                            <UploadAudio cardId={card.id} onUploadComplete={onUploadComplete} />
-                                        </TabsContent>
-                                        <TabsContent value="record" className="pt-4">
-                                            <RecordAudio cardId={card.id} onUploadComplete={onUploadComplete} />
-                                        </TabsContent>
-                                    </Tabs>
-                                </DialogContent>
-                            </Dialog>
+                            <Button size="sm" onClick={handleGenerateSound}>
+                                <PlusCircle className="mr-2 h-4 w-4" />
+                                Generate Sound
+                            </Button>
                         </CardTitle>
                     </CardHeader>
                     <CardContent>
@@ -322,7 +149,7 @@ export default function CardDetailPage() {
                                 ))}
                             </div>
                         ) : (
-                            <p className="text-muted-foreground">No sounds have been added for this card yet.</p>
+                            <p className="text-muted-foreground">No sounds have been generated for this card yet.</p>
                         )}
                     </CardContent>
                 </Card>
