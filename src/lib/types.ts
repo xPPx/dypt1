@@ -14,3 +14,10 @@ export interface Sound {
     cardId: string;
     createdAt: any; // Firestore Timestamp
 }
+
+export interface UserProfile {
+    displayName: string;
+    email: string;
+    photoURL?: string;
+    generatedSoundCount?: number;
+}

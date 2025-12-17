@@ -1,9 +1,9 @@
 'use client';
 import { db, storage } from '@/lib/firebase';
-import { collection, doc, setDoc, serverTimestamp, query, orderBy, onSnapshot, getDoc, addDoc, deleteDoc, getDocs } from 'firebase/firestore';
+import { collection, doc, setDoc, serverTimestamp, query, orderBy, onSnapshot, getDoc, addDoc, deleteDoc, updateDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 import { useAuth } from '@/hooks/use-auth';
-import { SoundboardCard, Sound } from './types';
+import { SoundboardCard, Sound, UserProfile } from './types';
 import { useEffect, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -116,6 +116,16 @@ export const deleteSound = async (userId: string, cardId: string, soundId: strin
 
     // Delete from Firestore
     await deleteDoc(soundDocRef);
+
+    // Decrement user's sound count
+    const userRef = doc(db, `users/${userId}`);
+    const userSnap = await getDoc(userRef);
+    if (userSnap.exists()) {
+        const currentCount = userSnap.data().generatedSoundCount || 0;
+        await updateDoc(userRef, {
+            generatedSoundCount: Math.max(0, currentCount - 1)
+        });
+    }
 }
 
 
@@ -142,3 +152,17 @@ export const addCardToSoundboard = async (userId: string, card: ScryfallCard) =>
         throw error;
     }
 };
+
+export const getUserProfile = async (userId: string): Promise<UserProfile | null> => {
+    const userRef = doc(db, 'users', userId);
+    const userSnap = await getDoc(userRef);
+    if (userSnap.exists()) {
+      return userSnap.data() as UserProfile;
+    }
+    return null;
+  };
+  
+  export const updateUserProfile = async (userId: string, data: Partial<UserProfile>) => {
+    const userRef = doc(db, 'users', userId);
+    await updateDoc(userRef, data);
+  };

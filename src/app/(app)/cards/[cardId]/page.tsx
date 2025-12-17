@@ -1,16 +1,17 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams } from 'next/navigation';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { getCard, getSoundsForCard, deleteSound, uploadSound } from '@/lib/firestore';
+import { getCard, getSoundsForCard, deleteSound, uploadSound, getUserProfile, updateUserProfile } from '@/lib/firestore';
 import { SoundboardCard, Sound } from '@/lib/types';
 import { useAuth } from '@/hooks/use-auth';
 import { PlusCircle, Music, Trash2, Pause, Play, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { generateSound } from '@/ai/flows/generate-sound-flow';
+import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 
 function SoundPlayer({ sound }: { sound: Sound }) {
     const [isPlaying, setIsPlaying] = useState(false);
@@ -76,11 +77,17 @@ function SoundPlayer({ sound }: { sound: Sound }) {
     );
 }
 
+const MAX_SOUNDS_PER_CARD = 3;
+const MAX_SOUNDS_PER_USER = 5;
+const GENERATION_COOLDOWN_MS = 60000; // 60 seconds
+
 export default function CardDetailPage() {
     const params = useParams();
     const cardId = params.cardId as string;
     const [card, setCard] = useState<SoundboardCard | null>(null);
     const [sounds, setSounds] = useState<Sound[]>([]);
+    const [userSoundCount, setUserSoundCount] = useState(0);
+    const [lastGenerationTime, setLastGenerationTime] = useState(0);
     const [loading, setLoading] = useState(true);
     const [isGenerating, setIsGenerating] = useState(false);
     const { user } = useAuth();
@@ -93,18 +100,45 @@ export default function CardDetailPage() {
             setLoading(true);
             const cardData = await getCard(user.uid, cardId);
             setCard(cardData);
+            
+            const userProfile = await getUserProfile(user.uid);
+            setUserSoundCount(userProfile?.generatedSoundCount || 0);
+            
             setLoading(false);
         };
-
+        
         fetchCardData();
+
+        const storedTime = localStorage.getItem('lastSoundGenerationTime');
+        if (storedTime) {
+            setLastGenerationTime(parseInt(storedTime, 10));
+        }
 
         const unsubscribe = getSoundsForCard(user.uid, cardId, setSounds);
 
         return () => unsubscribe();
     }, [user, cardId]);
+    
+    const { canGenerate, disabledReason } = useMemo(() => {
+        if (sounds.length >= MAX_SOUNDS_PER_CARD) {
+            return { canGenerate: false, disabledReason: `Maximum ${MAX_SOUNDS_PER_CARD} sounds per card reached.` };
+        }
+        if (userSoundCount >= MAX_SOUNDS_PER_USER) {
+            return { canGenerate: false, disabledReason: `You have reached your limit of ${MAX_SOUNDS_PER_USER} generated sounds.` };
+        }
+        const timeSinceLast = Date.now() - lastGenerationTime;
+        if (timeSinceLast < GENERATION_COOLDOWN_MS) {
+            const timeLeft = Math.ceil((GENERATION_COOLDOWN_MS - timeSinceLast) / 1000);
+            return { canGenerate: false, disabledReason: `Please wait ${timeLeft} seconds before generating another sound.` };
+        }
+
+        return { canGenerate: true, disabledReason: null };
+
+    }, [sounds.length, userSoundCount, lastGenerationTime]);
+
 
     const handleGenerateSound = async () => {
-        if (!card || !user) return;
+        if (!card || !user || !canGenerate) return;
         setIsGenerating(true);
 
         try {
@@ -113,12 +147,18 @@ export default function CardDetailPage() {
                 cardArtist: card.artist
             });
             
-            // Convert data URI to blob
             const response = await fetch(audioDataUri);
             const blob = await response.blob();
 
-            // Upload to storage and save metadata to firestore
             await uploadSound(user.uid, card.id, phrase, blob);
+
+            const newSoundCount = (userSoundCount || 0) + 1;
+            await updateUserProfile(user.uid, { generatedSoundCount: newSoundCount });
+            setUserSoundCount(newSoundCount);
+            
+            const now = Date.now();
+            setLastGenerationTime(now);
+            localStorage.setItem('lastSoundGenerationTime', now.toString());
 
             toast({
                 title: "Sound Generated!",
@@ -146,58 +186,74 @@ export default function CardDetailPage() {
         return <div className="text-center py-24">Card not found.</div>;
     }
 
+    const generateButton = (
+        <Button size="sm" onClick={handleGenerateSound} disabled={isGenerating || !canGenerate}>
+            {isGenerating ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+                <PlusCircle className="mr-2 h-4 w-4" />
+            )}
+            Generate Sound
+        </Button>
+    );
+
     return (
-        <div className="grid md:grid-cols-3 gap-8">
-            <div className="md:col-span-1">
-                <Card className="sticky top-24">
-                    <CardContent className="p-0">
-                        <Image
-                            src={card.imageUrl}
-                            alt={card.name}
-                            width={500}
-                            height={700}
-                            className="rounded-t-lg"
-                        />
-                    </CardContent>
-                </Card>
-            </div>
-            <div className="md:col-span-2 space-y-8">
-                <Card>
-                    <CardHeader>
-                        <CardTitle className="flex justify-between items-center">
-                            <span>{card.name}</span>
-                            <Button size="sm" onClick={handleGenerateSound} disabled={isGenerating}>
-                                {isGenerating ? (
-                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+        <TooltipProvider>
+            <div className="grid md:grid-cols-3 gap-8">
+                <div className="md:col-span-1">
+                    <Card className="sticky top-24">
+                        <CardContent className="p-0">
+                            <Image
+                                src={card.imageUrl}
+                                alt={card.name}
+                                width={500}
+                                height={700}
+                                className="rounded-t-lg"
+                            />
+                        </CardContent>
+                    </Card>
+                </div>
+                <div className="md:col-span-2 space-y-8">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="flex justify-between items-center">
+                                <span>{card.name}</span>
+                                {disabledReason ? (
+                                     <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            {/* We need a wrapper div for the tooltip to work on a disabled button */}
+                                            <div className="inline-block">{generateButton}</div>
+                                        </TooltipTrigger>
+                                        <TooltipContent>
+                                            <p>{disabledReason}</p>
+                                        </TooltipContent>
+                                    </Tooltip>
                                 ) : (
-                                    <PlusCircle className="mr-2 h-4 w-4" />
+                                    generateButton
                                 )}
-                                Generate Sound
-                            </Button>
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        {sounds.length > 0 ? (
-                            <div className="space-y-2">
-                                {sounds.map(sound => (
-                                    <SoundPlayer key={sound.id} sound={sound} />
-                                ))}
-                            </div>
-                        ) : (
-                             isGenerating ? (
-                                <div className="text-center text-muted-foreground">
-                                    <p>Generating a new sound for you...</p>
-                                    <p className="text-xs mt-2">This may take a moment.</p>
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            {sounds.length > 0 ? (
+                                <div className="space-y-2">
+                                    {sounds.map(sound => (
+                                        <SoundPlayer key={sound.id} sound={sound} />
+                                    ))}
                                 </div>
                             ) : (
-                                <p className="text-muted-foreground">No sounds have been generated for this card yet.</p>
-                            )
-                        )}
-                    </CardContent>
-                </Card>
+                                isGenerating ? (
+                                    <div className="text-center text-muted-foreground">
+                                        <p>Generating a new sound for you...</p>
+                                        <p className="text-xs mt-2">This may take a moment.</p>
+                                    </div>
+                                ) : (
+                                    <p className="text-muted-foreground">No sounds have been generated for this card yet.</p>
+                                )
+                            )}
+                        </CardContent>
+                    </Card>
+                </div>
             </div>
-        </div>
+        </TooltipProvider>
     );
 }
-
-    

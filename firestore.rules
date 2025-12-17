@@ -10,7 +10,11 @@ service cloud.firestore {
 
     // Allow users to read and write their own user profile document.
     match /users/{userId} {
-      allow read, update, create: if request.auth != null && request.auth.uid == userId;
+      allow read, create: if request.auth != null && request.auth.uid == userId;
+      // Allow updating only displayName, photoURL, and generatedSoundCount
+      allow update: if request.auth != null && request.auth.uid == userId 
+                      && request.resource.data.diff(resource.data).affectedKeys()
+                         .hasOnly(['displayName', 'photoURL', 'generatedSoundCount']);
     }
     
     // Allow users to manage the cards in their own soundboard.
