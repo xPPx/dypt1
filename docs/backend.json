@@ -58,6 +58,46 @@
         "name",
         "imageUrl"
       ]
+    },
+    "Sound": {
+      "title": "Sound",
+      "description": "Represents an audio file associated with a soundboard card.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "A unique identifier for the sound."
+        },
+        "name": {
+          "type": "string",
+          "description": "The user-given name for the sound."
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "description": "The public URL for the audio file in Firebase Storage."
+        },
+        "storagePath": {
+            "type": "string",
+            "description": "The path to the audio file in Firebase Storage."
+        },
+        "cardId": {
+          "type": "string",
+          "description": "The ID of the card this sound is associated with."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The timestamp when the sound was added."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "url",
+        "storagePath",
+        "cardId"
+      ]
     }
   },
   "auth": {
@@ -77,6 +117,12 @@
         "$ref": "#/backend/entities/SoundboardCard"
       },
       "description": "Stores the cards a user has added to their soundboard."
+    },
+    "/users/{userId}/cards/{cardId}/sounds/{soundId}": {
+      "schema": {
+        "$ref": "#/backend/entities/Sound"
+      },
+      "description": "Stores the sounds associated with a specific card."
     }
   }
 }

@@ -1,13 +1,12 @@
 'use client';
-import { db } from '@/lib/firebase';
-import { collection, doc, setDoc, serverTimestamp, query, orderBy, where, getDocs, onSnapshot } from 'firebase/firestore';
+import { db, storage } from '@/lib/firebase';
+import { collection, doc, setDoc, serverTimestamp, query, orderBy, onSnapshot, getDoc, addDoc, deleteDoc } from 'firebase/firestore';
+import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 import { useAuth } from '@/hooks/use-auth';
-import { SoundboardCard } from './types';
-import { useToast } from '@/hooks/use-toast';
+import { SoundboardCard, Sound } from './types';
 import { useEffect, useState } from 'react';
+import { v4 as uuidv4 } from 'uuid';
 
-// This is a placeholder ScryfallCard type. 
-// In a real app, you might want to share this with the add page.
 interface ScryfallCard {
     id: string;
     name: string;
@@ -47,6 +46,63 @@ export const useSoundboardCards = () => {
     }, [user]);
 
     return { cards, loading };
+}
+
+export const getCard = async (userId: string, cardId: string): Promise<SoundboardCard | null> => {
+    const cardRef = doc(db, `users/${userId}/cards`, cardId);
+    const cardSnap = await getDoc(cardRef);
+    if (cardSnap.exists()) {
+        return { id: cardSnap.id, ...cardSnap.data() } as SoundboardCard;
+    }
+    return null;
+}
+
+export const getSoundsForCard = (userId: string, cardId: string, setSounds: (sounds: Sound[]) => void) => {
+    const soundsCollection = collection(db, `users/${userId}/cards/${cardId}/sounds`);
+    const q = query(soundsCollection, orderBy('createdAt', 'asc'));
+
+    const unsubscribe = onSnapshot(q, (querySnapshot) => {
+        const soundsData = querySnapshot.docs.map(doc => ({
+            id: doc.id, ...doc.data()
+        } as Sound));
+        setSounds(soundsData);
+    });
+
+    return unsubscribe;
+};
+
+export const uploadSound = async (userId: string, cardId: string, soundName: string, file: Blob | File) => {
+    if (!userId || !cardId || !soundName || !file) {
+        throw new Error("Missing required parameters for sound upload.");
+    }
+    const soundId = uuidv4();
+    const storagePath = `users/${userId}/cards/${cardId}/${soundId}`;
+    const storageRef = ref(storage, storagePath);
+
+    await uploadBytes(storageRef, file);
+    const downloadURL = await getDownloadURL(storageRef);
+
+    const soundDocRef = collection(db, `users/${userId}/cards/${cardId}/sounds`);
+    await addDoc(soundDocRef, {
+        name: soundName,
+        url: downloadURL,
+        storagePath: storagePath,
+        cardId: cardId,
+        createdAt: serverTimestamp()
+    });
+};
+
+export const deleteSound = async (userId: string, cardId: string, soundId: string, storagePath: string) => {
+    if (!userId || !cardId || !soundId || !storagePath) {
+        throw new Error("Missing required parameters for sound deletion.");
+    }
+    // Delete from Storage
+    const storageRef = ref(storage, storagePath);
+    await deleteObject(storageRef);
+
+    // Delete from Firestore
+    const soundDocRef = doc(db, `users/${userId}/cards/${cardId}/sounds`, soundId);
+    await deleteDoc(soundDocRef);
 }
 
 

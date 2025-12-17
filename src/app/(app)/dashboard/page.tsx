@@ -10,19 +10,21 @@ import { SoundboardCard } from '@/lib/types';
 
 function SoundboardCardDisplay({ card }: { card: SoundboardCard }) {
   return (
-    <Card className="overflow-hidden">
-      <CardContent className="p-0">
-        <div className="relative aspect-[240/335]">
-            <Image
-                src={card.imageUrl}
-                alt={card.name}
-                fill
-                className="object-cover"
-                sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, (max-width: 1024px) 25vw, 20vw"
-            />
-        </div>
-      </CardContent>
-    </Card>
+    <Link href={`/cards/${card.id}`}>
+      <Card className="overflow-hidden group">
+        <CardContent className="p-0">
+          <div className="relative aspect-[240/335]">
+              <Image
+                  src={card.imageUrl}
+                  alt={card.name}
+                  fill
+                  className="object-cover transition-transform duration-300 group-hover:scale-105"
+                  sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, (max-width: 1024px) 25vw, 20vw"
+              />
+          </div>
+        </CardContent>
+      </Card>
+    </Link>
   )
 }
 

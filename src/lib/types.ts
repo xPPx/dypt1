@@ -5,3 +5,12 @@ export interface SoundboardCard {
     artist: string;
     createdAt: any; // Firestore Timestamp
 }
+
+export interface Sound {
+    id: string;
+    name: string;
+    url: string;
+    storagePath: string;
+    cardId: string;
+    createdAt: any; // Firestore Timestamp
+}
