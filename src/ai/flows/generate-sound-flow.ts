@@ -72,6 +72,7 @@ const phrasePrompt = ai.definePrompt({
     name: 'generateCardPhrasePrompt',
     input: { schema: z.object({ cardName: z.string() }) },
     output: { schema: z.object({ phrase: z.string() }) },
+    model: 'googleai/gemini-1.5-flash-latest',
     prompt: `You are a creative and witty scriptwriter for a popular Magic: The Gathering comedy show.
 Your task is to write a very short, funny, and clever phrase (maximum 5 words) to remind opponents about a card's trigger.
 The phrase should be inspired by the card's name: '{{{cardName}}}'.
