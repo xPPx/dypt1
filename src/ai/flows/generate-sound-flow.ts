@@ -84,12 +84,8 @@ export async function generateSound(input: GenerateSoundInput): Promise<Generate
   return generateSoundFlow(input);
 }
 
-// 1. A prompt to generate the funny phrase
-const phrasePrompt = ai.definePrompt({
-    name: 'generateCardPhrasePrompt',
-    input: { schema: z.object({ cardName: z.string(), oracleText: z.string() }) },
-    output: { schema: z.object({ phrase: z.string() }) },
-    prompt: `You are a creative and witty scriptwriter for a popular Magic: The Gathering comedy show.
+// 1. Define the prompt structure without a model
+const phrasePromptTemplate = `You are a creative and witty scriptwriter for a popular Magic: The Gathering comedy show.
 Your task is to write a very short, funny, and clever phrase (maximum 5 words) to remind opponents about a card's trigger or main ability.
 The phrase should be inspired by the card's name: '{{{cardName}}}' and its rules text: '{{{oracleText}}}'.
 It should be in English. You can occasionally suggest a specific, well-known accent (like German, French, Scottish) if it fits the card's theme, but don't do it every time.
@@ -98,9 +94,7 @@ Example for card 'Solemn Simulacrum' with text "When Solemn Simulacrum enters th
 Example for card 'Rhystic Study' with text "Whenever an opponent casts a spell, you may draw a card unless that player pays {1}.": "Do you pay the one?"
 Example for card 'Dockside Extortionist' with text "When Dockside Extortionist enters the battlefield, create X Treasure tokens, where X is the number of artifacts and enchantments your opponents control.": "My treasure now, savvy?"
 
-Generate a new phrase for the card: '{{{cardName}}}'`,
-});
-
+Generate a new phrase for the card: '{{{cardName}}}'`;
 
 // 2. The main flow
 const generateSoundFlow = ai.defineFlow(
@@ -110,22 +104,31 @@ const generateSoundFlow = ai.defineFlow(
     outputSchema: GenerateSoundOutputSchema,
   },
   async (input) => {
-    // Step 1: Dynamically select an available model and generate the phrase
+    // Step 1: Dynamically select an available model
     const textModel = await getAvailableModel([
         googleAI.model('gemini-1.5-flash'),
         googleAI.model('gemini-1.0-pro'),
     ]);
-    const phraseResponse = await phrasePrompt.generate({
-        input: { cardName: input.cardName, oracleText: input.oracleText },
+
+    // Step 2: Generate the phrase using the selected model
+    const phraseResponse = await ai.generate({
         model: textModel,
+        prompt: phrasePromptTemplate,
+        input: { cardName: input.cardName, oracleText: input.oracleText },
+        output: {
+            schema: z.object({
+                phrase: z.string(),
+            })
+        }
     });
+
     const phrase = phraseResponse.output?.phrase;
 
     if (!phrase) {
         throw new Error('Could not generate a phrase.');
     }
     
-    // Step 2: Convert the phrase to speech
+    // Step 3: Convert the phrase to speech
     const randomVoice = voices[Math.floor(Math.random() * voices.length)];
     
     const { media } = await ai.generate({
@@ -146,7 +149,7 @@ const generateSoundFlow = ai.defineFlow(
       throw new Error('Text-to-speech generation failed.');
     }
 
-    // Step 3: Convert PCM audio to WAV format
+    // Step 4: Convert PCM audio to WAV format
     const audioBuffer = Buffer.from(
         media.url.substring(media.url.indexOf(',') + 1),
         'base64'
