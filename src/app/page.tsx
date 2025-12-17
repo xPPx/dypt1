@@ -150,12 +150,6 @@ export default function Home() {
           </div>
         </div>
       </section>
-
-      <footer className="container mx-auto px-4 md:px-6 py-8">
-        <div className="text-center text-sm text-muted-foreground">
-          © {new Date().getFullYear()} DYPT1. All rights reserved.
-        </div>
-      </footer>
     </div>
   );
 }
