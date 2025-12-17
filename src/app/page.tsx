@@ -8,7 +8,7 @@ import Image from 'next/image';
 import LoginButton from '@/components/auth/login-button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Album, Bot, Search } from 'lucide-react';
+import { Album, Bot, Search, Loader2 } from 'lucide-react';
 
 interface ScryfallCard {
     id: string;
@@ -123,27 +123,29 @@ export default function Home() {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             {loadingArtworks ? (
-                features.map((_, index) => (
-                    <Card key={index} className="overflow-hidden">
-                        <Skeleton className="aspect-[4/3] w-full" />
+                 Array.from({ length: features.length }).map((_, index) => (
+                    <Card key={index} className="aspect-[4/3] flex items-center justify-center">
+                        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
                     </Card>
                 ))
             ) : (
                 features.map((feature, index) => (
-                  <Card key={index} className="overflow-hidden group relative text-white flex flex-col justify-end p-6 aspect-[4/3]">
+                  <Card key={index} className="overflow-hidden group relative text-white flex flex-col justify-end aspect-[4/3]">
                       {randomCards[index]?.image_uris?.art_crop && (
                           <Image 
                               src={randomCards[index].image_uris.art_crop}
                               alt={`Art for ${randomCards[index].name}`}
                               fill
-                              className="object-cover transition-transform duration-500 group-hover:scale-110 -z-10"
+                              className="object-cover transition-transform duration-500 group-hover:scale-110"
                               sizes="(max-width: 768px) 100vw, 33vw"
                           />
                       )}
-                       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/50 to-transparent -z-10"></div>
-                       {feature.icon}
-                       <h3 className="text-xl font-bold">{feature.title}</h3>
-                       <p className="text-sm text-white/80 mt-2">{feature.description}</p>
+                       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/50 to-transparent"></div>
+                       <div className="p-6 relative">
+                         {feature.icon}
+                         <h3 className="text-xl font-bold">{feature.title}</h3>
+                         <p className="text-sm text-white/80 mt-2">{feature.description}</p>
+                       </div>
                   </Card>
                 ))
             )}
