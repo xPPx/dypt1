@@ -1,10 +1,9 @@
-
 'use client';
 
 import { useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { PlusCircle, Heart, Star } from 'lucide-react';
+import { PlusCircle, Heart } from 'lucide-react';
 import { useSoundboardCards, toggleFavorite } from '@/lib/firestore';
 import Image from 'next/image';
 import { Card, CardContent } from '@/components/ui/card';
@@ -145,4 +144,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
