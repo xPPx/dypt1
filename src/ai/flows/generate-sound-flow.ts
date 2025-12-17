@@ -14,8 +14,11 @@ import wav from 'wav';
 
 // Define available voices for variety
 const voices = [
-    'Alloy', 'Echo', 'Fable', 'Onyx', 'Nova', 'Shimmer', 
-    'Luna', 'Stella', 'Sol', 'Leo', 'Lyra', 'Orion', 'Atlas'
+    'achernar', 'achird', 'algenib', 'algieba', 'alnilam', 'aoede', 'autonoe', 
+    'callirrhoe', 'charon', 'despina', 'enceladus', 'erinome', 'fenrir', 'gacrux', 
+    'iapetus', 'kore', 'laomedeia', 'leda', 'orus', 'puck', 'pulcherrima', 
+    'rasalgethi', 'sadachbia', 'sadaltager', 'schedar', 'sulafat', 'umbriel', 
+    'vindemiatrix', 'zephyr', 'zubenelgenubi'
 ];
 
 // Helper to convert PCM audio buffer to WAV base64 string
