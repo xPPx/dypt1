@@ -115,6 +115,7 @@ export default function CardDetailPage() {
     const [personalityValues, setPersonalityValues] = useState<Record<string, number>>(() =>
         personalityOptions.reduce((acc, option) => ({ ...acc, [option.id]: 0 }), {})
     );
+    const [activeSlider, setActiveSlider] = useState<string | null>(null);
 
     useEffect(() => {
         if (!user || !cardId) return;
@@ -248,33 +249,53 @@ export default function CardDetailPage() {
                 <DialogHeader>
                     <DialogTitle>Customize Your Sound</DialogTitle>
                     <DialogDescription>
-                        Adjust the personality sliders to create a unique voice line for {card.name}. A value of 0 deactivates a slider.
+                        Click on a personality to activate and adjust its slider. A value of 0 means the trait is deactivated.
                     </DialogDescription>
                 </DialogHeader>
                 <ScrollArea className="max-h-[60vh] pr-6">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6 py-4">
-                        {personalityOptions.map((option) => (
-                             <div key={option.id} className="space-y-3">
-                                <div className="flex justify-between items-center">
-                                    <Label htmlFor={option.id} className="font-semibold">{option.label}</Label>
-                                    <span className="text-sm font-bold text-primary w-4 text-center">{personalityValues[option.id]}</span>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4 py-4">
+                        {personalityOptions.map((option) => {
+                            const isActive = activeSlider === option.id;
+                            const isSet = personalityValues[option.id] > 0;
+                            return (
+                                <div key={option.id} className="space-y-2">
+                                    <div 
+                                        className={cn(
+                                            "p-3 rounded-lg cursor-pointer border-2",
+                                            isActive ? "border-primary bg-primary/10" : "border-transparent hover:bg-muted"
+                                        )} 
+                                        onClick={() => setActiveSlider(isActive ? null : option.id)}
+                                    >
+                                        <div className="flex justify-between items-center">
+                                            <Label htmlFor={option.id} className="font-semibold cursor-pointer">{option.label}</Label>
+                                            {isSet && (
+                                                <span className="text-sm font-bold text-primary w-8 text-center bg-primary/20 rounded-full px-2">
+                                                    {personalityValues[option.id]}
+                                                </span>
+                                            )}
+                                        </div>
+                                        <p className="text-xs text-muted-foreground mt-1">{option.description}</p>
+                                    </div>
+                                    {isActive && (
+                                         <div className="bg-muted p-3 rounded-lg">
+                                            <div className="flex items-center gap-4">
+                                                <span className="text-xs text-muted-foreground">0</span>
+                                                <Slider
+                                                    id={option.id}
+                                                    min={0}
+                                                    max={5}
+                                                    step={1}
+                                                    value={[personalityValues[option.id]]}
+                                                    onValueChange={(value) => handleSliderChange(option.id, value)}
+                                                    disabled={isGenerating}
+                                                />
+                                                <span className="text-xs text-muted-foreground">5</span>
+                                            </div>
+                                         </div>
+                                    )}
                                 </div>
-                                <div className="flex items-center gap-4">
-                                     <span className="text-xs text-muted-foreground">0</span>
-                                     <Slider
-                                        id={option.id}
-                                        min={0}
-                                        max={5}
-                                        step={1}
-                                        value={[personalityValues[option.id]]}
-                                        onValueChange={(value) => handleSliderChange(option.id, value)}
-                                        disabled={isGenerating}
-                                    />
-                                    <span className="text-xs text-muted-foreground">5</span>
-                                </div>
-                                <p className="text-xs text-muted-foreground">{option.description}</p>
-                            </div>
-                        ))}
+                            )
+                        })}
                     </div>
                 </ScrollArea>
                 <DialogFooter>
