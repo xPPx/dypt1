@@ -1,6 +1,6 @@
 'use client';
 import { db, storage } from '@/lib/firebase';
-import { collection, doc, setDoc, serverTimestamp, query, orderBy, onSnapshot, getDoc, addDoc, deleteDoc } from 'firebase/firestore';
+import { collection, doc, setDoc, serverTimestamp, query, orderBy, onSnapshot, getDoc, addDoc, deleteDoc, getDocs } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 import { useAuth } from '@/hooks/use-auth';
 import { SoundboardCard, Sound } from './types';
@@ -62,9 +62,10 @@ export const getSoundsForCard = (userId: string, cardId: string, setSounds: (sou
     const q = query(soundsCollection, orderBy('createdAt', 'asc'));
 
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
-        const soundsData = querySnapshot.docs.map(doc => ({
-            id: doc.id, ...doc.data()
-        } as Sound));
+        const soundsData: Sound[] = [];
+        querySnapshot.forEach(doc => {
+            soundsData.push({ id: doc.id, ...doc.data() } as Sound);
+        });
         setSounds(soundsData);
     });
 
@@ -75,6 +76,7 @@ export const uploadSound = async (userId: string, cardId: string, soundName: str
     if (!userId || !cardId || !soundName || !file) {
         throw new Error("Missing required parameters for sound upload.");
     }
+    
     const soundId = uuidv4();
     const storagePath = `users/${userId}/cards/${cardId}/${soundId}`;
     const storageRef = ref(storage, storagePath);
@@ -82,8 +84,9 @@ export const uploadSound = async (userId: string, cardId: string, soundName: str
     await uploadBytes(storageRef, file);
     const downloadURL = await getDownloadURL(storageRef);
 
-    const soundDocRef = collection(db, `users/${userId}/cards/${cardId}/sounds`);
-    await addDoc(soundDocRef, {
+    const soundDocRef = doc(db, `users/${userId}/cards/${cardId}/sounds`, soundId);
+    await setDoc(soundDocRef, {
+        id: soundId,
         name: soundName,
         url: downloadURL,
         storagePath: storagePath,
@@ -92,16 +95,26 @@ export const uploadSound = async (userId: string, cardId: string, soundName: str
     });
 };
 
-export const deleteSound = async (userId: string, cardId: string, soundId: string, storagePath: string) => {
-    if (!userId || !cardId || !soundId || !storagePath) {
+export const deleteSound = async (userId: string, cardId: string, soundId: string) => {
+    if (!userId || !cardId || !soundId ) {
         throw new Error("Missing required parameters for sound deletion.");
     }
+
+    const soundDocRef = doc(db, `users/${userId}/cards/${cardId}/sounds`, soundId);
+    const soundSnap = await getDoc(soundDocRef);
+
+    if(!soundSnap.exists()) {
+        throw new Error("Sound not found.");
+    }
+    
+    const soundData = soundSnap.data() as Sound;
+    const storagePath = soundData.storagePath;
+
     // Delete from Storage
     const storageRef = ref(storage, storagePath);
     await deleteObject(storageRef);
 
     // Delete from Firestore
-    const soundDocRef = doc(db, `users/${userId}/cards/${cardId}/sounds`, soundId);
     await deleteDoc(soundDocRef);
 }
 

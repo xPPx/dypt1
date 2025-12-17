@@ -9,7 +9,7 @@ import { getCard, getSoundsForCard, uploadSound, deleteSound } from '@/lib/fires
 import { SoundboardCard, Sound } from '@/lib/types';
 import { useAuth } from '@/hooks/use-auth';
 import { PlusCircle, Music, Trash2, Mic, Upload, X, Pause, Play, Waveform } from 'lucide-react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from '@/hooks/use-toast';
 import { Label } from '@/components/ui/label';
@@ -36,7 +36,7 @@ function SoundPlayer({ sound }: { sound: Sound }) {
         const confirmDelete = confirm("Are you sure you want to delete this sound?");
         if (confirmDelete) {
             try {
-                await deleteSound(user.uid, sound.cardId, sound.id, sound.storagePath);
+                await deleteSound(user.uid, sound.cardId, sound.id);
                 toast({ title: "Sound deleted successfully" });
             } catch (error) {
                 console.error("Error deleting sound:", error);
@@ -80,7 +80,7 @@ function SoundPlayer({ sound }: { sound: Sound }) {
     );
 }
 
-function RecordAudio({ cardId }: { cardId: string }) {
+function RecordAudio({ cardId, onUploadComplete }: { cardId: string, onUploadComplete: () => void }) {
     const [isRecording, setIsRecording] = useState(false);
     const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
     const [soundName, setSoundName] = useState('');
@@ -124,6 +124,7 @@ function RecordAudio({ cardId }: { cardId: string }) {
             await uploadSound(user.uid, cardId, soundName, audioBlob);
             toast({ title: 'Sound uploaded!', description: 'Your recording has been added to the card.' });
             reset();
+            onUploadComplete();
         } catch (error) {
             console.error("Error uploading recording:", error);
             toast({ variant: "destructive", title: "Upload failed", description: "Could not upload the recorded sound."});
@@ -168,7 +169,7 @@ function RecordAudio({ cardId }: { cardId: string }) {
     );
 }
 
-function UploadAudio({ cardId }: { cardId: string }) {
+function UploadAudio({ cardId, onUploadComplete }: { cardId: string, onUploadComplete: () => void }) {
     const [file, setFile] = useState<File | null>(null);
     const [soundName, setSoundName] = useState('');
     const { user } = useAuth();
@@ -188,6 +189,7 @@ function UploadAudio({ cardId }: { cardId: string }) {
             await uploadSound(user.uid, cardId, soundName, file);
             toast({ title: 'Sound uploaded!', description: `${soundName} has been added to the card.` });
             reset();
+            onUploadComplete();
         } catch (error) {
             console.error("Error uploading file:", error);
             toast({ variant: "destructive", title: "Upload failed", description: "Could not upload the sound file."});
@@ -231,6 +233,7 @@ export default function CardDetailPage() {
     const [card, setCard] = useState<SoundboardCard | null>(null);
     const [sounds, setSounds] = useState<Sound[]>([]);
     const [loading, setLoading] = useState(true);
+    const [isAddSoundOpen, setIsAddSoundOpen] = useState(false);
     const { user } = useAuth();
 
     useEffect(() => {
@@ -249,6 +252,10 @@ export default function CardDetailPage() {
 
         return () => unsubscribe();
     }, [user, cardId]);
+
+    const onUploadComplete = () => {
+        setIsAddSoundOpen(false);
+    };
 
     if (loading) {
         return <div className="flex justify-center items-center py-24">
@@ -280,7 +287,7 @@ export default function CardDetailPage() {
                     <CardHeader>
                         <CardTitle className="flex justify-between items-center">
                             <span>{card.name}</span>
-                            <Dialog>
+                            <Dialog open={isAddSoundOpen} onOpenChange={setIsAddSoundOpen}>
                                 <DialogTrigger asChild>
                                     <Button size="sm">
                                         <PlusCircle className="mr-2 h-4 w-4" />
@@ -297,10 +304,10 @@ export default function CardDetailPage() {
                                             <TabsTrigger value="record"><Mic className="mr-2 h-4 w-4"/>Record Audio</TabsTrigger>
                                         </TabsList>
                                         <TabsContent value="upload" className="pt-4">
-                                            <UploadAudio cardId={card.id} />
+                                            <UploadAudio cardId={card.id} onUploadComplete={onUploadComplete} />
                                         </TabsContent>
                                         <TabsContent value="record" className="pt-4">
-                                            <RecordAudio cardId={card.id} />
+                                            <RecordAudio cardId={card.id} onUploadComplete={onUploadComplete} />
                                         </TabsContent>
                                     </Tabs>
                                 </DialogContent>
