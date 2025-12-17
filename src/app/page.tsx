@@ -8,6 +8,7 @@ import Image from 'next/image';
 import LoginButton from '@/components/auth/login-button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Album, Bot, Search } from 'lucide-react';
 
 interface ScryfallCard {
     id: string;
@@ -17,6 +18,24 @@ interface ScryfallCard {
     };
     artist: string;
 }
+
+const features = [
+    {
+      icon: <Search className="h-8 w-8 mb-4" />,
+      title: 'Find Any Card',
+      description: 'Search the entire Scryfall database to find any Magic: The Gathering card ever printed.',
+    },
+    {
+      icon: <Bot className="h-8 w-8 mb-4" />,
+      title: 'Generate with AI',
+      description: 'Use generative AI to create unique, witty, and memorable voice lines for your favorite cards.',
+    },
+    {
+      icon: <Album className="h-8 w-8 mb-4" />,
+      title: 'Build Your Soundboard',
+      description: 'Organize your generated sounds into a personal soundboard, ready for your next game night.',
+    },
+];
 
 export default function Home() {
   const { user, loading } = useAuth();
@@ -33,7 +52,7 @@ export default function Home() {
   useEffect(() => {
     const fetchRandomCards = async () => {
         setLoadingArtworks(true);
-        const promises = Array(5).fill(null).map(() => 
+        const promises = Array(features.length).fill(null).map(() => 
             fetch('https://api.scryfall.com/cards/random').then(res => res.json())
         );
         try {
@@ -102,32 +121,29 @@ export default function Home() {
               Every game is a new performance. See what the AI comes up with for your favorite cards.
             </p>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             {loadingArtworks ? (
-                Array(5).fill(0).map((_, index) => (
+                features.map((_, index) => (
                     <Card key={index} className="overflow-hidden">
-                        <Skeleton className="aspect-[1/0.75] w-full" />
+                        <Skeleton className="aspect-[4/3] w-full" />
                     </Card>
                 ))
             ) : (
-                randomCards.map((card) => (
-                  <Card key={card.id} className="overflow-hidden group">
-                      <div className="relative aspect-[1/0.75]">
-                          {card.image_uris?.art_crop && (
-                              <Image 
-                                  src={card.image_uris.art_crop}
-                                  alt={`Art for ${card.name}`}
-                                  fill
-                                  className="object-cover transition-transform duration-300 group-hover:scale-110"
-                                  sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
-                              />
-                          )}
-                           <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/20"></div>
-                           <div className="absolute bottom-0 left-0 p-2 text-white">
-                                <p className="text-xs font-bold truncate">{card.name}</p>
-                                <p className="text-[10px] opacity-80 truncate">{card.artist}</p>
-                           </div>
-                      </div>
+                features.map((feature, index) => (
+                  <Card key={index} className="overflow-hidden group relative text-white flex flex-col justify-end p-6 aspect-[4/3]">
+                      {randomCards[index]?.image_uris?.art_crop && (
+                          <Image 
+                              src={randomCards[index].image_uris.art_crop}
+                              alt={`Art for ${randomCards[index].name}`}
+                              fill
+                              className="object-cover transition-transform duration-500 group-hover:scale-110 -z-10"
+                              sizes="(max-width: 768px) 100vw, 33vw"
+                          />
+                      )}
+                       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/50 to-transparent -z-10"></div>
+                       {feature.icon}
+                       <h3 className="text-xl font-bold">{feature.title}</h3>
+                       <p className="text-sm text-white/80 mt-2">{feature.description}</p>
                   </Card>
                 ))
             )}
