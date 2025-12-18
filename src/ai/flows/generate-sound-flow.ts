@@ -51,8 +51,8 @@ async function toWav(
 }
 
 // Helper to find the first available model from a preferred list
-async function getAvailableModel(preferredModels: ModelReference<any>[]): Promise<ModelReference<any>> {
-    const models = await ai.registry.listModels();
+function getAvailableModel(preferredModels: ModelReference<any>[]): ModelReference<any> {
+    const models = ai.registry.listModels();
     const availableModelIds = new Set(models.map(m => m.name));
   
     for (const model of preferredModels) {
@@ -124,7 +124,7 @@ const generateSoundFlow = ai.defineFlow(
   },
   async (input) => {
     // Step 1: Dynamically select an available model
-    const textModel = await getAvailableModel([
+    const textModel = getAvailableModel([
         googleAI.model('gemini-1.5-flash'),
         googleAI.model('gemini-1.0-pro'),
     ]);
