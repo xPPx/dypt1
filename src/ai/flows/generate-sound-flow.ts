@@ -50,22 +50,6 @@ async function toWav(
     });
 }
 
-// Helper to find the first available model from a preferred list
-function getAvailableModel(preferredModels: ModelReference<any>[]): ModelReference<any> {
-    const models = ai.registry.listActions().filter(a => a.type === 'model');
-    const availableModelIds = new Set(models.map(m => m.name));
-  
-    for (const model of preferredModels) {
-      if (availableModelIds.has(model.name)) {
-        console.log(`Using available model: ${model.name}`);
-        return model;
-      }
-    }
-  
-    throw new Error('None of the preferred text generation models are available.');
-}
-
-
 const GenerateSoundInputSchema = z.object({
   cardName: z.string().describe('The name of the Magic: The Gathering card.'),
   cardArtist: z.string().describe('The artist of the card artwork.'),
@@ -94,7 +78,6 @@ export async function generateSound(input: GenerateSoundInput): Promise<Generate
   return generateSoundFlow(input);
 }
 
-// 1. Define the prompt structure
 const phrasePromptTemplate = `You are a creative and witty scriptwriter for a popular Magic: The Gathering comedy show.
 Your task is to write a very short, clever phrase (max 10 words) for a card's trigger or ability, based on several "personality" sliders.
 The card's name is '{{{cardName}}}' and its rules text is: '{{{oracleText}}}'.
@@ -123,15 +106,9 @@ const generateSoundFlow = ai.defineFlow(
     outputSchema: GenerateSoundOutputSchema,
   },
   async (input) => {
-    // Step 1: Dynamically select an available model
-    const textModel = getAvailableModel([
-        googleAI.model('gemini-1.5-flash'),
-        googleAI.model('gemini-1.0-pro'),
-    ]);
-
-    // Step 2: Generate the phrase using the selected model
+    // Step 1: Generate the phrase using the selected model
     const phraseResponse = await ai.generate({
-        model: textModel,
+        model: googleAI.model('gemini-1.5-flash'),
         prompt: phrasePromptTemplate,
         input,
         output: {
