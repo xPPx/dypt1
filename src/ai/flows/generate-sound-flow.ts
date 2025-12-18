@@ -52,7 +52,7 @@ async function toWav(
 
 // Helper to find the first available model from a preferred list
 function getAvailableModel(preferredModels: ModelReference<any>[]): ModelReference<any> {
-    const models = ai.registry.listModels();
+    const models = ai.registry.listActions().filter(a => a.type === 'model');
     const availableModelIds = new Set(models.map(m => m.name));
   
     for (const model of preferredModels) {
