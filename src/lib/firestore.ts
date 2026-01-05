@@ -1,9 +1,10 @@
 'use client';
 import { db, storage } from '@/lib/firebase';
-import { collection, doc, setDoc, serverTimestamp, query, orderBy, onSnapshot, getDoc, addDoc, deleteDoc, updateDoc } from 'firebase/firestore';
+import { collection, doc, setDoc, serverTimestamp, query, orderBy, onSnapshot, getDoc, deleteDoc, updateDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 import { useAuth } from '@/hooks/use-auth';
-import { SoundboardCard, Sound, UserProfile } from './types';
+import { SharedSound, SoundboardCard, Sound, SoundGenerationMetadata, UserProfile } from './types';
+import { ToneId } from '@/lib/tts/tones';
 import { useEffect, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -109,11 +110,20 @@ export const deleteSound = async (userId: string, cardId: string, soundId: strin
     }
     
     const soundData = soundSnap.data() as Sound;
-    const storagePath = soundData.storagePath;
+    const storagePath = soundData.storagePath ?? '';
+    let storageError: string | null = null;
 
-    // Delete from Storage
-    const storageRef = ref(storage, storagePath);
-    await deleteObject(storageRef);
+    // Delete from Storage (best effort, even for shared files).
+    if (storagePath) {
+        const storageRef = ref(storage, storagePath);
+        try {
+            await deleteObject(storageRef);
+        } catch (error) {
+            const storageCode = (error as { code?: string })?.code;
+            storageError = storageCode ?? (error as Error)?.message ?? 'storage_delete_failed';
+            console.warn('Failed to delete storage object:', error);
+        }
+    }
 
     // Delete from Firestore
     await deleteDoc(soundDocRef);
@@ -127,6 +137,7 @@ export const deleteSound = async (userId: string, cardId: string, soundId: strin
             generatedSoundCount: Math.max(0, currentCount - 1)
         });
     }
+    return { storageError };
 }
 
 
@@ -171,7 +182,93 @@ export const getUserProfile = async (userId: string): Promise<UserProfile | null
     return null;
   };
   
-  export const updateUserProfile = async (userId: string, data: Partial<UserProfile>) => {
+export const updateUserProfile = async (userId: string, data: Partial<UserProfile>) => {
     const userRef = doc(db, 'users', userId);
     await updateDoc(userRef, data);
   };
+
+export const getSharedSoundId = async (phrase: string, toneId: ToneId): Promise<string> => {
+    const normalizedPhrase = phrase.trim().replace(/\s+/g, ' ');
+    const normalized = `${toneId}:${normalizedPhrase}`;
+    const data = new TextEncoder().encode(normalized);
+    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+};
+
+export const getSharedSound = async (sharedSoundId: string): Promise<SharedSound | null> => {
+    const sharedRef = doc(db, 'sharedSounds', sharedSoundId);
+    const sharedSnap = await getDoc(sharedRef);
+    if (sharedSnap.exists()) {
+        return { id: sharedSnap.id, ...sharedSnap.data() } as SharedSound;
+    }
+    return null;
+};
+
+export const createSharedSound = async ({
+    sharedSoundId,
+    phrase,
+    toneId,
+    file,
+    userId,
+}: {
+    sharedSoundId: string;
+    phrase: string;
+    toneId: ToneId;
+    file: Blob | File;
+    userId: string;
+}): Promise<SharedSound> => {
+    const storagePath = `shared/sounds/${sharedSoundId}.wav`;
+    const storageRef = ref(storage, storagePath);
+
+    const contentType = file.type || 'audio/wav';
+    try {
+        await uploadBytes(storageRef, file, { contentType });
+    } catch (error) {
+        console.warn('Shared sound upload failed, attempting to reuse existing file.', error);
+    }
+
+    const url = await getDownloadURL(storageRef);
+    const sharedDocRef = doc(db, 'sharedSounds', sharedSoundId);
+    const sharedSound: SharedSound = {
+        id: sharedSoundId,
+        phrase,
+        toneId,
+        url,
+        storagePath,
+        createdAt: serverTimestamp(),
+        createdBy: userId,
+    };
+
+    await setDoc(sharedDocRef, sharedSound, { merge: true });
+    return sharedSound;
+};
+
+export const addSoundFromShared = async (
+    userId: string,
+    cardId: string,
+    soundName: string,
+    sharedSound: SharedSound,
+    generation: SoundGenerationMetadata,
+    localSound?: { localPath?: string; localUrl?: string }
+) => {
+    if (!userId || !cardId || !soundName || !sharedSound?.url || !sharedSound?.storagePath) {
+        throw new Error('Missing required parameters for shared sound reference.');
+    }
+
+    const soundId = uuidv4();
+    const soundDocRef = doc(db, `users/${userId}/cards/${cardId}/sounds`, soundId);
+    await setDoc(soundDocRef, {
+        id: soundId,
+        name: soundName,
+        url: sharedSound.url,
+        storagePath: sharedSound.storagePath,
+        cardId: cardId,
+        sharedSoundId: sharedSound.id,
+        toneId: generation?.toneId ?? sharedSound.toneId,
+        generation,
+        localPath: localSound?.localPath,
+        localUrl: localSound?.localUrl,
+        createdAt: serverTimestamp()
+    });
+};

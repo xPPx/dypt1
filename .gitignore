@@ -39,6 +39,8 @@ next-env.d.ts
 
 .genkit/*
 .env*
+/.venv
+/local_sounds
 
 # firebase
 firebase-debug.log

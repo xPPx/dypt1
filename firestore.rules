@@ -30,5 +30,10 @@ service cloud.firestore {
     match /users/{userId}/cards/{cardId}/sounds/{soundId} {
         allow read, write: if request.auth != null && request.auth.uid == userId;
     }
+
+    // Shared sound cache for reuse across users.
+    match /sharedSounds/{soundId} {
+        allow read, create, update: if request.auth != null;
+    }
   }
 }

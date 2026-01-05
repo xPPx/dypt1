@@ -89,6 +89,43 @@
             "type": "string",
             "description": "The path to the audio file in Firebase Storage."
         },
+        "sharedSoundId": {
+          "type": "string",
+          "description": "Optional shared sound reference id."
+        },
+        "toneId": {
+          "type": "string",
+          "description": "Optional tone sample id used for the shared sound."
+        },
+        "localPath": {
+          "type": "string",
+          "description": "Optional relative path to a local sound file."
+        },
+        "localUrl": {
+          "type": "string",
+          "description": "Optional local URL for playback."
+        },
+        "generation": {
+          "type": "object",
+          "description": "Generation parameters used to create the sound.",
+          "properties": {
+            "toneId": {
+              "type": "string",
+              "description": "Tone sample id used."
+            },
+            "toneLabel": {
+              "type": "string",
+              "description": "Human-friendly tone label."
+            },
+            "sliders": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "number"
+              },
+              "description": "Personality slider values."
+            }
+          }
+        },
         "cardId": {
           "type": "string",
           "description": "The ID of the card this sound is associated with."
@@ -105,6 +142,50 @@
         "url",
         "storagePath",
         "cardId"
+      ]
+    },
+    "SharedSound": {
+      "title": "Shared Sound",
+      "description": "Represents a reusable shared sound across users.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "A deterministic identifier for the shared sound."
+        },
+        "phrase": {
+          "type": "string",
+          "description": "The generated phrase used for TTS."
+        },
+        "toneId": {
+          "type": "string",
+          "description": "The selected tone sample id."
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "description": "The public URL for the shared audio file in Firebase Storage."
+        },
+        "storagePath": {
+          "type": "string",
+          "description": "The path to the shared audio file in Firebase Storage."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The timestamp when the shared sound was created."
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "The UID of the user who created the shared sound."
+        }
+      },
+      "required": [
+        "id",
+        "phrase",
+        "toneId",
+        "url",
+        "storagePath"
       ]
     }
   },
@@ -131,6 +212,12 @@
         "$ref": "#/backend/entities/Sound"
       },
       "description": "Stores the sounds associated with a specific card."
+    },
+    "/sharedSounds/{soundId}": {
+      "schema": {
+        "$ref": "#/backend/entities/SharedSound"
+      },
+      "description": "Stores reusable shared sounds for all users."
     }
   }
 }
